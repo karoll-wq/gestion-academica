@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestión académica · Servidor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#contenido">Ir al contenido</a>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="marca">
+        <span class="marca-icono" aria-hidden="true">GA</span>
+        <div>
+          <strong>Gestión académica</strong>
+          <small>API json-server</small>
+        </div>
+      </div>
+
+      <nav aria-label="Secciones">
+        <ul id="menu" class="menu"></ul>
+      </nav>
+
+      <p class="estado-api" id="estadoApi" role="status">Conectando con el servidor…</p>
+    </aside>
+
+    <main id="contenido" class="principal" tabindex="-1">
+      <header class="cabecera">
+        <div>
+          <h1 id="titulo">Resumen</h1>
+          <p id="subtitulo">Vista general de programas, aprendices y cursos.</p>
+        </div>
+        <div class="acciones-cabecera">
+          <label class="buscador" id="buscador" hidden>
+            <span class="visually-hidden">Buscar</span>
+            <input type="search" id="busqueda" placeholder="Buscar en esta tabla">
+          </label>
+          <button type="button" class="btn primario" id="btnNuevo" hidden>Agregar</button>
+        </div>
+      </header>
+
+      <section id="vista" aria-live="polite"></section>
+    </main>
+  </div>
+
+  <!-- Crear y editar -->
+  <dialog id="dialogo" aria-labelledby="dialogoTitulo">
+    <form id="formulario">
+      <h2 id="dialogoTitulo">Agregar</h2>
+      <div id="campos" class="campos"></div>
+      <p id="errorForm" class="error-form" role="alert" hidden></p>
+      <div class="botones">
+        <button type="button" class="btn" id="cancelar">Cancelar</button>
+        <button type="submit" class="btn primario" id="guardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirmar eliminación -->
+  <dialog id="dialogoEliminar" aria-labelledby="eliminarTitulo">
+    <form method="dialog">
+      <h2 id="eliminarTitulo">Eliminar registro</h2>
+      <p id="textoEliminar"></p>
+      <div class="botones">
+        <button value="cancel" class="btn">Cancelar</button>
+        <button value="ok" class="btn peligro">Eliminar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
