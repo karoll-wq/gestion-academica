@@ -16,6 +16,29 @@ function estado(v) {
 
 const nombreCompleto = (p) => (p ? `${p.nombres} ${p.apellidos}` : "—");
 const hoy = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const haceAnios = (n) => {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - n);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+const FECHA_MIN = "2000-01-01";
+const resolver = (x) => (typeof x === "function" ? x() : x);
+
+/* ---------- Reglas de validación compartidas ---------- */
+const LETRAS = "A-Za-zÁÉÍÓÚÜÑáéíóúüñ";
+const PATRONES = {
+  nombre: { src: `[${LETRAS}]+(?:[ '’\\-][${LETRAS}]+)*`, msg: "solo letras, espacios, guion y apóstrofe" },
+  lugar: { src: `[${LETRAS}]+(?:[ '’.\\-]+[${LETRAS}]+)*\\.?`, msg: "solo letras, espacios, punto, guion y apóstrofe" },
+  codigo: { src: "[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", msg: "solo letras, números y guiones (ej. ADSO-2024)" },
+};
+for (const p of Object.values(PATRONES)) p.re = new RegExp(`^(?:${p.src})$`, "u");
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function fechaReal(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !isNaN(d) && d.toISOString().slice(0, 10) === s;
+}
 
 let datos = {};
 let vistaActual = "resumen";
@@ -42,6 +65,12 @@ const opMatriculas = () =>
     `${nombreCompleto(buscar("aprendices", m.aprendizId))} en ${buscar("cursos", m.cursoId)?.nombre ?? "curso eliminado"}`,
   ]);
 
+/* ---------- Campos compartidos (mismos límites en todos los recursos) ---------- */
+const F_DOCUMENTO = { n: "documento", t: "Documento", tipo: "text", inputmode: "numeric", pattern: "[0-9]{5,12}", title: "solo números, entre 5 y 12 dígitos", largo: [5, 12], unico: true };
+const F_NOMBRES = { n: "nombres", t: "Nombres", tipo: "text", patron: "nombre", largo: [2, 50] };
+const F_APELLIDOS = { n: "apellidos", t: "Apellidos", tipo: "text", patron: "nombre", largo: [2, 50] };
+const F_CORREO = { n: "correo", t: "Correo", tipo: "email", largo: [5, 100], unico: true };
+
 /* ---------- Configuración de cada recurso ---------- */
 const RECURSOS = {
   programas: {
@@ -56,10 +85,10 @@ const RECURSOS = {
       ["Estado", (r) => estado(r.estado)],
     ],
     campos: [
-      { n: "nombre", t: "Nombre", tipo: "text", ancho: true },
-      { n: "codigo", t: "Código", tipo: "text" },
+      { n: "nombre", t: "Nombre", tipo: "text", ancho: true, largo: [3, 100] },
+      { n: "codigo", t: "Código", tipo: "text", patron: "codigo", largo: [3, 20], mayus: true, unico: true },
       { n: "nivel", t: "Nivel", tipo: "select", opciones: [["Tecnólogo", "Tecnólogo"], ["Técnico", "Técnico"]] },
-      { n: "duracion", t: "Duración (meses)", tipo: "number", min: 1, num: true },
+      { n: "duracion", t: "Duración (meses)", tipo: "number", min: 1, max: 60, entero: true, num: true },
       { n: "estado", t: "Estado", tipo: "select", opciones: ESTADO_BOOL, bool: true },
     ],
     dependencias: [],
@@ -77,13 +106,13 @@ const RECURSOS = {
       ["Estado", (r) => estado(r.estado)],
     ],
     campos: [
-      { n: "documento", t: "Documento", tipo: "text", inputmode: "numeric", pattern: "[0-9]{5,12}", title: "Solo números, entre 5 y 12 dígitos" },
-      { n: "nombres", t: "Nombres", tipo: "text" },
-      { n: "apellidos", t: "Apellidos", tipo: "text" },
-      { n: "correo", t: "Correo", tipo: "email" },
-      { n: "telefono", t: "Teléfono", tipo: "tel", inputmode: "numeric", pattern: "[0-9]{10}", title: "10 dígitos, sin espacios" },
-      { n: "fechaNacimiento", t: "Fecha de nacimiento", tipo: "date" },
-      { n: "ciudad", t: "Ciudad", tipo: "text" },
+      F_DOCUMENTO,
+      F_NOMBRES,
+      F_APELLIDOS,
+      F_CORREO,
+      { n: "telefono", t: "Teléfono", tipo: "tel", inputmode: "numeric", pattern: "[0-9]{10}", title: "10 dígitos, sin espacios", largo: [10, 10] },
+      { n: "fechaNacimiento", t: "Fecha de nacimiento", tipo: "date", min: () => haceAnios(100), max: () => haceAnios(14), ayuda: "el aprendiz debe tener entre 14 y 100 años" },
+      { n: "ciudad", t: "Ciudad", tipo: "text", patron: "lugar", largo: [2, 60] },
       { n: "estado", t: "Estado", tipo: "select", opciones: ESTADO_TEXTO },
     ],
     dependencias: [["matriculas", "aprendizId", "matrícula", "matrículas"]],
@@ -100,11 +129,11 @@ const RECURSOS = {
       ["Estado", (r) => estado(r.estado)],
     ],
     campos: [
-      { n: "documento", t: "Documento", tipo: "text", inputmode: "numeric", pattern: "[0-9]{5,12}", title: "Solo números, entre 5 y 12 dígitos" },
-      { n: "nombres", t: "Nombres", tipo: "text" },
-      { n: "apellidos", t: "Apellidos", tipo: "text" },
-      { n: "correo", t: "Correo", tipo: "email" },
-      { n: "especialidad", t: "Especialidad", tipo: "text" },
+      F_DOCUMENTO,
+      F_NOMBRES,
+      F_APELLIDOS,
+      F_CORREO,
+      { n: "especialidad", t: "Especialidad", tipo: "text", largo: [3, 100] },
       { n: "estado", t: "Estado", tipo: "select", opciones: ESTADO_BOOL, bool: true },
     ],
     dependencias: [["cursos", "instructorId", "curso", "cursos"]],
@@ -121,13 +150,17 @@ const RECURSOS = {
       ["Estado", (r) => estado(r.estado)],
     ],
     campos: [
-      { n: "nombre", t: "Nombre", tipo: "text", ancho: true },
-      { n: "descripcion", t: "Descripción", tipo: "textarea", ancho: true },
-      { n: "horas", t: "Horas", tipo: "number", min: 1, num: true },
-      { n: "instructorId", t: "Instructor", tipo: "select", opciones: opInstructores, fk: true },
+      { n: "nombre", t: "Nombre", tipo: "text", ancho: true, largo: [3, 100] },
+      { n: "descripcion", t: "Descripción", tipo: "textarea", ancho: true, largo: [5, 255] },
+      { n: "horas", t: "Horas", tipo: "number", min: 1, max: 2000, entero: true, num: true },
+      { n: "instructorId", t: "Instructor", tipo: "select", opciones: opInstructores, fk: true, ref: "instructores" },
       { n: "estado", t: "Estado", tipo: "select", opciones: [["Disponible", "Disponible"], ["No disponible", "No disponible"]] },
     ],
     dependencias: [["matriculas", "cursoId", "matrícula", "matrículas"]],
+    reglas: (d, { cambio }) => {
+      const i = buscar("instructores", d.instructorId);
+      return i && cambio("instructorId") && i.estado !== true ? ["Instructor: el instructor seleccionado está inactivo."] : [];
+    },
   },
   matriculas: {
     titulo: "Matrículas",
@@ -141,12 +174,26 @@ const RECURSOS = {
       ["Estado", (r) => estado(r.estado)],
     ],
     campos: [
-      { n: "aprendizId", t: "Aprendiz", tipo: "select", opciones: opAprendices, fk: true, ancho: true },
-      { n: "cursoId", t: "Curso", tipo: "select", opciones: opCursos, fk: true, ancho: true },
-      { n: "fechaMatricula", t: "Fecha de matrícula", tipo: "date", defecto: hoy },
+      { n: "aprendizId", t: "Aprendiz", tipo: "select", opciones: opAprendices, fk: true, ref: "aprendices", ancho: true },
+      { n: "cursoId", t: "Curso", tipo: "select", opciones: opCursos, fk: true, ref: "cursos", ancho: true },
+      { n: "fechaMatricula", t: "Fecha de matrícula", tipo: "date", defecto: hoy, min: FECHA_MIN, max: hoy },
       { n: "estado", t: "Estado", tipo: "select", opciones: [["Matriculado", "Matriculado"], ["Retirado", "Retirado"]] },
     ],
     dependencias: [["calificaciones", "matriculaId", "calificación", "calificaciones"]],
+    reglas: (d, { idActual, cambio }) => {
+      const er = [];
+      const repetida = datos.matriculas.some(
+        (m) => String(m.id) !== String(idActual) && String(m.aprendizId) === String(d.aprendizId) && String(m.cursoId) === String(d.cursoId)
+      );
+      if (repetida) er.push("Este aprendiz ya tiene una matrícula en este curso. Edita esa en lugar de crear otra.");
+      if (d.estado === "Matriculado") {
+        const a = buscar("aprendices", d.aprendizId);
+        const c = buscar("cursos", d.cursoId);
+        if (a && (cambio("aprendizId") || cambio("estado")) && a.estado !== "Activo") er.push("Aprendiz: no se puede matricular a un aprendiz inactivo.");
+        if (c && (cambio("cursoId") || cambio("estado")) && c.estado !== "Disponible") er.push("Curso: el curso no está disponible.");
+      }
+      return er;
+    },
   },
   calificaciones: {
     titulo: "Calificaciones",
@@ -161,12 +208,18 @@ const RECURSOS = {
       ["Fecha", (r) => esc(r.fecha)],
     ],
     campos: [
-      { n: "matriculaId", t: "Matrícula", tipo: "select", opciones: opMatriculas, fk: true, ancho: true },
-      { n: "nota", t: "Nota (0 a 5)", tipo: "number", min: 0, max: 5, step: 0.1, num: true },
-      { n: "fecha", t: "Fecha", tipo: "date", defecto: hoy },
-      { n: "observacion", t: "Observación", tipo: "text", ancho: true },
+      { n: "matriculaId", t: "Matrícula", tipo: "select", opciones: opMatriculas, fk: true, ref: "matriculas", ancho: true },
+      { n: "nota", t: "Nota (0 a 5)", tipo: "number", min: 0, max: 5, step: 0.1, decimales: 1, num: true },
+      { n: "fecha", t: "Fecha", tipo: "date", defecto: hoy, min: FECHA_MIN, max: hoy },
+      { n: "observacion", t: "Observación", tipo: "text", ancho: true, largo: [3, 200] },
     ],
     dependencias: [],
+    reglas: (d) => {
+      const m = buscar("matriculas", d.matriculaId);
+      return m && m.fechaMatricula && d.fecha < m.fechaMatricula
+        ? [`Fecha: no puede ser anterior a la fecha de matrícula (${m.fechaMatricula}).`]
+        : [];
+    },
   },
 };
 
@@ -325,23 +378,36 @@ const dialogo = document.getElementById("dialogo");
 const formulario = document.getElementById("formulario");
 const errorForm = document.getElementById("errorForm");
 
+function atributos(c, claves) {
+  const a = {
+    min: resolver(c.min),
+    max: resolver(c.max),
+    step: c.step,
+    pattern: c.pattern ?? (c.patron ? PATRONES[c.patron].src : null),
+    title: c.title ?? (c.patron ? PATRONES[c.patron].msg : null),
+    inputmode: c.inputmode,
+  };
+  if (c.largo) [a.minlength, a.maxlength] = c.largo;
+  return Object.entries(a)
+    .filter(([k, v]) => v != null && claves.includes(k))
+    .map(([k, v]) => `${k}="${esc(v)}"`)
+    .join(" ");
+}
+
 function campoHTML(c, valor) {
   const id = `campo_${c.n}`;
   const base = `id="${id}" name="${c.n}" required`;
   let control;
   if (c.tipo === "select") {
-    const ops = typeof c.opciones === "function" ? c.opciones() : c.opciones;
+    const ops = resolver(c.opciones);
     const vacio = c.fk ? `<option value="">Selecciona una opción</option>` : "";
     control = `<select ${base}>${vacio}${ops
       .map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(valor) ? " selected" : ""}>${esc(l)}</option>`)
       .join("")}</select>`;
   } else if (c.tipo === "textarea") {
-    control = `<textarea ${base} rows="3">${esc(valor)}</textarea>`;
+    control = `<textarea ${base} ${atributos(c, ["minlength", "maxlength"])} rows="3">${esc(valor)}</textarea>`;
   } else {
-    const extra = ["min", "max", "step", "pattern", "title", "inputmode"]
-      .filter((k) => c[k] != null)
-      .map((k) => `${k}="${esc(c[k])}"`)
-      .join(" ");
+    const extra = atributos(c, ["min", "max", "step", "pattern", "title", "inputmode", "minlength", "maxlength"]);
     control = `<input type="${c.tipo}" ${base} ${extra} value="${esc(valor)}">`;
   }
   return `<div class="campo${c.ancho ? " ancho" : ""}"><label for="${id}">${c.t}</label>${control}</div>`;
@@ -361,17 +427,87 @@ function abrirFormulario(registro = null) {
 document.getElementById("btnNuevo").addEventListener("click", () => abrirFormulario());
 document.getElementById("cancelar").addEventListener("click", () => dialogo.close());
 
+function normalizar(c, v) {
+  if (c.num) return v.trim() === "" ? NaN : Number(v);
+  if (c.bool) return v === "true";
+  if (c.fk) return /^\d+$/.test(v) ? Number(v) : v; // los ids viejos son números, los nuevos texto
+  if (c.tipo === "email") return v.trim().toLowerCase();
+  if (c.mayus) return v.replace(/\s+/g, " ").trim().toUpperCase();
+  if (c.tipo === "textarea") return v.trim();
+  return v.replace(/\s+/g, " ").trim(); // quita espacios sobrantes
+}
+
 function leerFormulario(cfg) {
   const cuerpo = {};
-  for (const c of cfg.campos) {
-    let v = formulario.querySelector(`[name="${c.n}"]`).value;
-    if (c.num) v = Number(v);
-    else if (c.bool) v = v === "true";
-    else if (c.fk) v = /^\d+$/.test(v) ? Number(v) : v; // los ids viejos son números, los nuevos texto
-    else v = v.trim();
-    cuerpo[c.n] = v;
-  }
+  for (const c of cfg.campos) cuerpo[c.n] = normalizar(c, formulario.querySelector(`[name="${c.n}"]`).value);
   return cuerpo;
+}
+
+// Devuelve la lista de errores (vacía si todo está bien).
+function validar(recurso, cuerpo, idActual) {
+  const cfg = RECURSOS[recurso];
+  const original = idActual != null ? buscar(recurso, idActual) : null;
+  const cambio = (campo) => !original || String(original[campo]) !== String(cuerpo[campo]);
+  const errores = [];
+
+  for (const c of cfg.campos) {
+    const v = cuerpo[c.n];
+    const error = (msg) => errores.push(`${c.t}: ${msg}`);
+    if (c.bool) continue;
+
+    if (c.num) {
+      if (!Number.isFinite(v)) { error("debe ser un número."); continue; }
+      const mn = resolver(c.min), mx = resolver(c.max);
+      if (mn != null && v < mn) error(`debe ser mayor o igual a ${mn}.`);
+      if (mx != null && v > mx) error(`debe ser menor o igual a ${mx}.`);
+      if (c.entero && !Number.isInteger(v)) error("debe ser un número entero.");
+      if (c.decimales != null) {
+        const f = 10 ** c.decimales;
+        if (Math.abs(v * f - Math.round(v * f)) > 1e-9) error(`admite máximo ${c.decimales} decimal${c.decimales > 1 ? "es" : ""}.`);
+      }
+      continue;
+    }
+
+    if (c.tipo === "select") {
+      if (c.fk) {
+        if (v === "" || !buscar(c.ref, v)) error("selecciona un registro existente.");
+      } else if (!resolver(c.opciones).some(([x]) => String(x) === String(v))) {
+        error("opción no válida.");
+      }
+      continue;
+    }
+
+    if (v === "") { error("es obligatorio."); continue; }
+
+    if (c.tipo === "date") {
+      if (!fechaReal(v)) { error("no es una fecha válida."); continue; }
+      const mn = resolver(c.min), mx = resolver(c.max);
+      if ((mn && v < mn) || (mx && v > mx)) error(`${c.ayuda ?? `debe estar entre ${mn ?? "…"} y ${mx ?? "…"}`}.`);
+      continue;
+    }
+
+    const antes = errores.length;
+    if (c.largo) {
+      const [mn, mx] = c.largo;
+      if (v.length < mn || v.length > mx) {
+        error(mn === mx ? `debe tener exactamente ${mn} caracteres.` : `debe tener entre ${mn} y ${mx} caracteres (tiene ${v.length}).`);
+      }
+    }
+    if (errores.length > antes) continue; // ya falló el largo: no repetir otros errores del mismo campo
+    if (c.patron && !PATRONES[c.patron].re.test(v)) error(`${PATRONES[c.patron].msg}.`);
+    if (c.pattern && !new RegExp(`^(?:${c.pattern})$`, "u").test(v)) error(`${c.title}.`);
+    if (c.tipo === "email" && !EMAIL_RE.test(v)) error("formato no válido (ejemplo: nombre@dominio.com).");
+    if (c.unico) {
+      const repetido = datos[recurso].some(
+        (x) => String(x.id) !== String(idActual) && String(x[c.n] ?? "").trim().toLowerCase() === v.toLowerCase()
+      );
+      if (repetido) error("ya existe otro registro con este valor.");
+    }
+  }
+
+  // Reglas que cruzan varios campos o recursos (solo si los campos individuales están bien)
+  if (!errores.length && cfg.reglas) errores.push(...cfg.reglas(cuerpo, { idActual, cambio }));
+  return errores;
 }
 
 formulario.addEventListener("submit", async (e) => {
@@ -382,7 +518,15 @@ formulario.addEventListener("submit", async (e) => {
   const boton = document.getElementById("guardar");
   boton.disabled = true;
   boton.textContent = "Guardando…";
+  errorForm.hidden = true;
   try {
+    await cargarDatos(); // datos al día antes de validar duplicados
+    const errores = validar(recurso, cuerpo, editandoId);
+    if (errores.length) {
+      errorForm.innerHTML = errores.map((m) => esc(m)).join("<br>");
+      errorForm.hidden = false;
+      return;
+    }
     const url = `${API}/${recurso}${editando ? `/${encodeURIComponent(editandoId)}` : ""}`;
     const r = await fetch(url, {
       method: editando ? "PUT" : "POST",

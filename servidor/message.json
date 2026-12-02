@@ -15,14 +15,6 @@
       "nivel": "Técnico",
       "duracion": 15,
       "estado": true
-    },
-    {
-      "nombre": "COSINA",
-      "codigo": "CO34",
-      "nivel": "Técnico",
-      "duracion": 13,
-      "estado": true,
-      "id": "BUMGrK1AB5c"
     }
   ],
   "aprendices": [
@@ -158,6 +150,5 @@
       "observacion": "Requiere refuerzo",
       "fecha": "2026-11-17"
     }
-  ],
-  "$schema": "./node_modules/json-server/schema.json"
+  ]
 }
