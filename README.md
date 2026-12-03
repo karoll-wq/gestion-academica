@@ -40,4 +40,26 @@ Sigue estos pasos para clonar y ejecutar el proyecto localmente:
 
 1. **Clona el repositorio:**
    ```bash
-   git clone [https://github.com/karoll-wq/gestion-academica.git](https://github.com/karoll-wq/gestion-academica.git)
+   git clone https://github.com/karoll-wq/gestion-academica.git
+   ```
+
+---
+
+## Evidencias de Funcionamiento
+
+> Guarda tus capturas en la carpeta `capturas/` dentro del proyecto con los siguientes nombres (o actualiza la ruta si usas otros nombres).
+
+### 1. Ejecución simultánea: Cliente web y consola del servidor
+![Ejecución simultánea navegador y consola](capturas/01-ejecucion-simultanea.png)
+
+### 2. Gestión de Aprendices (Consulta, Registro y Cambio de Estado)
+![Gestión de aprendices](capturas/02-aprendices.png)
+
+### 3. Oferta Académica y Matrículas
+![Oferta académica y matrículas](capturas/03-matriculas-oferta.png)
+
+### 4. Historial de Notas y Manejo de Error 404
+![Calificaciones y prueba 404](capturas/04-calificaciones-404.png)
+
+### 5. Persistencia verificada en el archivo JSON
+![Persistencia en servidor](capturas/05-persistencia-json.png)

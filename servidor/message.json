@@ -50,6 +50,17 @@
       "fechaNacimiento": "2004-01-10",
       "ciudad": "Neiva",
       "estado": "Inactivo"
+    },
+    {
+      "documento": "02883799",
+      "nombres": "karoll nikol",
+      "apellidos": "Coronado Bermeo",
+      "correo": "karollcoronado91@gmail.com",
+      "telefono": "3172456971",
+      "fechaNacimiento": "2009-04-08",
+      "ciudad": "Huila",
+      "estado": "Activo",
+      "id": "SkfSic5C-Tw"
     }
   ],
   "instructores": [
@@ -150,5 +161,6 @@
       "observacion": "Requiere refuerzo",
       "fecha": "2026-11-17"
     }
-  ]
+  ],
+  "$schema": "./node_modules/json-server/schema.json"
 }
