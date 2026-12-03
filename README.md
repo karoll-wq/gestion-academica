@@ -47,19 +47,17 @@ Sigue estos pasos para clonar y ejecutar el proyecto localmente:
 
 ## Evidencias de Funcionamiento
 
-> Guarda tus capturas en la carpeta `capturas/` dentro del proyecto con los siguientes nombres (o actualiza la ruta si usas otros nombres).
+### 1. Resumen general conectado al servidor (`Servidor conectado`)
+![Resumen general](capturas/01-resumen.png)
 
-### 1. Ejecución simultánea: Cliente web y consola del servidor
-![Ejecución simultánea navegador y consola](capturas/01-ejecucion-simultanea.png)
-
-### 2. Gestión de Aprendices (Consulta, Registro y Cambio de Estado)
+### 2. Gestión de Aprendices
 ![Gestión de aprendices](capturas/02-aprendices.png)
 
-### 3. Oferta Académica y Matrículas
-![Oferta académica y matrículas](capturas/03-matriculas-oferta.png)
+### 3. Oferta de Cursos
+![Oferta de cursos](capturas/03-cursos.png)
 
-### 4. Historial de Notas y Manejo de Error 404
-![Calificaciones y prueba 404](capturas/04-calificaciones-404.png)
+### 4. Módulo de Matrículas
+![Módulo de matrículas](capturas/04-matriculas.png)
 
-### 5. Persistencia verificada en el archivo JSON
-![Persistencia en servidor](capturas/05-persistencia-json.png)
+### 5. Historial de Calificaciones (resaltado de notas menores a 3.0)
+![Historial de calificaciones](capturas/05-calificaciones.png)
