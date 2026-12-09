@@ -255,30 +255,161 @@ async function cargar() {
 async function recargar() {
   await cargarDatos();
   pintarMenu();
-  vistaActual === "resumen" ? pintarResumen() : pintarTabla(document.getElementById("busqueda").value);
+  if (vistaActual === "resumen") pintarResumen();
+  else if (vistaActual === "apariencia") pintarApariencia();
+  else pintarTabla(document.getElementById("busqueda").value);
 }
+
+/* ---------- Ajustes visuales (tema, botones, claridad y tamaño de letra) ---------- */
+const AJUSTES_DEFECTO = { tema: "auto", botones: "grande", claridad: "clara", letra: "normal" };
+const mediaOscuro = window.matchMedia("(prefers-color-scheme: dark)");
+let ajustes = cargarAjustes();
+
+function cargarAjustes() {
+  try {
+    const guardado = JSON.parse(localStorage.getItem("ga_apariencia") || "{}");
+    return {
+      tema: ["claro", "oscuro", "auto"].includes(guardado.tema) ? guardado.tema : AJUSTES_DEFECTO.tema,
+      botones: ["normal", "grande", "extragrande"].includes(guardado.botones) ? guardado.botones : AJUSTES_DEFECTO.botones,
+      claridad: ["estandar", "clara", "maxima"].includes(guardado.claridad) ? guardado.claridad : AJUSTES_DEFECTO.claridad,
+      letra: ["normal", "grande", "muygrande"].includes(guardado.letra) ? guardado.letra : AJUSTES_DEFECTO.letra,
+    };
+  } catch {
+    return { ...AJUSTES_DEFECTO };
+  }
+}
+
+function aplicarAjustes() {
+  const root = document.documentElement;
+  const temaActivo = ajustes.tema === "auto" ? (mediaOscuro.matches ? "oscuro" : "claro") : ajustes.tema;
+  root.dataset.temaActivo = temaActivo;
+  root.dataset.botones = ajustes.botones;
+  root.dataset.claridad = ajustes.claridad;
+  root.dataset.letra = ajustes.letra;
+  try {
+    localStorage.setItem("ga_apariencia", JSON.stringify(ajustes));
+  } catch {}
+}
+
+mediaOscuro.addEventListener("change", () => {
+  if (ajustes.tema === "auto") aplicarAjustes();
+});
+
+aplicarAjustes();
+
+/* ---------- Sidebar móvil ---------- */
+const sidebarEl = document.getElementById("sidebar");
+const sidebarFondoEl = document.getElementById("sidebarFondo");
+const btnMenuEl = document.getElementById("btnMenu");
+const btnCerrarMenuEl = document.getElementById("btnCerrarMenu");
+
+function abrirSidebar(abrir) {
+  sidebarEl.classList.toggle("abierto", abrir);
+  sidebarFondoEl.hidden = !abrir;
+  btnMenuEl?.setAttribute("aria-expanded", String(abrir));
+}
+
+btnMenuEl?.addEventListener("click", () => abrirSidebar(true));
+btnCerrarMenuEl?.addEventListener("click", () => abrirSidebar(false));
+sidebarFondoEl?.addEventListener("click", () => abrirSidebar(false));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && sidebarEl.classList.contains("abierto")) abrirSidebar(false);
+});
 
 /* ---------- Menú ---------- */
 function pintarMenu() {
-  const items = [["resumen", "Resumen", null], ...Object.entries(RECURSOS).map(([k, v]) => [k, v.titulo, datos[k]?.length])];
+  const items = [
+    ["resumen", "Resumen", null],
+    ...Object.entries(RECURSOS).map(([k, v]) => [k, v.titulo, datos[k]?.length]),
+    ["apariencia", "Ajustes visuales", null, true],
+  ];
   document.getElementById("menu").innerHTML = items
-    .map(([k, t, n]) => `<li><button data-vista="${k}" ${k === vistaActual ? 'aria-current="page"' : ""}>
+    .map(([k, t, n, sep]) => `<li${sep ? ' class="menu-separador"' : ""}><button data-vista="${k}" ${k === vistaActual ? 'aria-current="page"' : ""}>
         <span>${t}</span>${n != null ? `<span class="cuenta">${n}</span>` : ""}</button></li>`)
     .join("");
 }
 
 document.getElementById("menu").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-vista]");
-  if (b) ir(b.dataset.vista);
+  if (b) {
+    abrirSidebar(false);
+    ir(b.dataset.vista);
+  }
 });
 
 /* ---------- Vistas ---------- */
 function ir(vista) {
-  vistaActual = RECURSOS[vista] || vista === "resumen" ? vista : "resumen";
+  vistaActual = RECURSOS[vista] || vista === "resumen" || vista === "apariencia" ? vista : "resumen";
   history.replaceState(null, "", `#${vistaActual}`);
   document.getElementById("busqueda").value = "";
   pintarMenu();
-  vistaActual === "resumen" ? pintarResumen() : pintarTabla();
+  if (vistaActual === "resumen") pintarResumen();
+  else if (vistaActual === "apariencia") pintarApariencia();
+  else pintarTabla();
+}
+
+function pintarApariencia() {
+  document.getElementById("titulo").textContent = "Ajustes visuales";
+  document.getElementById("subtitulo").textContent = "Personaliza el tamaño de los botones, la claridad y el tamaño de la letra.";
+  document.getElementById("buscador").hidden = true;
+  document.getElementById("btnNuevo").hidden = true;
+
+  const grupo = (clave, titulo, desc, opciones) => `
+    <div class="panel ajuste-grupo">
+      <div>
+        <h2>${titulo}</h2>
+        <p>${desc}</p>
+      </div>
+      <div class="ajuste-opciones">
+        ${opciones
+          .map(
+            ([val, label]) =>
+              `<button type="button" class="ajuste-btn" data-ajuste="${clave}" data-valor="${val}" aria-pressed="${ajustes[clave] === val}">${label}</button>`
+          )
+          .join("")}
+      </div>
+    </div>`;
+
+  document.getElementById("vista").innerHTML = `
+    <div class="ajustes-grid">
+      ${grupo("tema", "Tema de color", "Elige entre modo claro, modo oscuro o seguir el tema del dispositivo.", [
+        ["claro", "Claro"],
+        ["oscuro", "Oscuro"],
+        ["auto", "Automático"],
+      ])}
+      ${grupo("botones", "Tamaño de los botones", "Ajusta la altura y el área táctil de los botones CRUD y del menú.", [
+        ["normal", "Normal"],
+        ["grande", "Grande"],
+        ["extragrande", "Extra grande"],
+      ])}
+      ${grupo("claridad", "Claridad de la letra", "Aumenta el contraste de textos, etiquetas y bordes.", [
+        ["estandar", "Estándar"],
+        ["clara", "Más clara"],
+        ["maxima", "Máximo contraste"],
+      ])}
+      ${grupo("letra", "Tamaño de toda la letra", "Escala el tamaño de todos los textos de la página.", [
+        ["normal", "Normal (100%)"],
+        ["grande", "Grande (115%)"],
+        ["muygrande", "Muy grande (130%)"],
+      ])}
+      <div class="panel ajuste-grupo">
+        <h2>Vista previa</h2>
+        <div class="vista-previa">
+          <div>
+            <strong>Ejemplo de texto principal</strong>
+            <div style="color:var(--texto-suave)">Etiqueta secundaria con la claridad actual</div>
+          </div>
+          <div class="vista-previa-acciones">
+            <button type="button" class="btn-fila">Editar</button>
+            <button type="button" class="btn-fila peligro-texto">Eliminar</button>
+            <button type="button" class="btn primario" id="guardarAjustes">Guardar</button>
+          </div>
+        </div>
+        <div class="botones" style="justify-content:flex-start">
+          <button type="button" class="btn" id="restablecerAjustes">Restablecer valores</button>
+        </div>
+      </div>
+    </div>`;
 }
 
 function pintarResumen() {
@@ -350,10 +481,31 @@ function pintarTabla(filtro = "") {
 }
 
 document.getElementById("busqueda").addEventListener("input", (e) => {
-  if (vistaActual !== "resumen") pintarTabla(e.target.value);
+  if (RECURSOS[vistaActual]) pintarTabla(e.target.value);
 });
 
 document.getElementById("vista").addEventListener("click", (e) => {
+  const aj = e.target.closest("button[data-ajuste]");
+  if (aj) {
+    ajustes[aj.dataset.ajuste] = aj.dataset.valor;
+    aplicarAjustes();
+    pintarApariencia();
+    return;
+  }
+  if (e.target.closest("#guardarAjustes")) {
+    aplicarAjustes();
+    ir("resumen");
+    window.scrollTo(0, 0);
+    aviso("Ajustes guardados.");
+    return;
+  }
+  if (e.target.closest("#restablecerAjustes")) {
+    ajustes = { ...AJUSTES_DEFECTO };
+    aplicarAjustes();
+    pintarApariencia();
+    aviso("Ajustes restablecidos.");
+    return;
+  }
   const b = e.target.closest("button[data-vista]");
   if (b) return ir(b.dataset.vista);
   const a = e.target.closest("button[data-accion]");
