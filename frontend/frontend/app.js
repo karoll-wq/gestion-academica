@@ -30,9 +30,11 @@ const PATRONES = {
   nombre: { src: `[${LETRAS}]+(?:[ '’\\-][${LETRAS}]+)*`, msg: "solo letras, espacios, guion y apóstrofe" },
   lugar: { src: `[${LETRAS}]+(?:[ '’.\\-]+[${LETRAS}]+)*\\.?`, msg: "solo letras, espacios, punto, guion y apóstrofe" },
   codigo: { src: "[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", msg: "solo letras, números y guiones (ej. ADSO-2024)" },
+  texto: { src: `.*[${LETRAS}]{2,}.*`, msg: "debe incluir texto legible (al menos 2 letras)" },
 };
 for (const p of Object.values(PATRONES)) p.re = new RegExp(`^(?:${p.src})$`, "u");
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const TEL_REPETIDO_RE = /^(\d)\1{9}$/;
 
 function fechaReal(s) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
@@ -56,6 +58,7 @@ function chipNota(n) {
 /* ---------- Opciones para los selectores ---------- */
 const ESTADO_BOOL = [[true, "Activo"], [false, "Inactivo"]];
 const ESTADO_TEXTO = [["Activo", "Activo"], ["Inactivo", "Inactivo"]];
+const opProgramas = () => datos.programas.map((p) => [p.id, `${p.nombre} (${p.codigo})`]);
 const opAprendices = () => datos.aprendices.map((a) => [a.id, `${nombreCompleto(a)} (${a.documento})`]);
 const opInstructores = () => datos.instructores.map((i) => [i.id, nombreCompleto(i)]);
 const opCursos = () => datos.cursos.map((c) => [c.id, c.nombre]);
@@ -65,8 +68,34 @@ const opMatriculas = () =>
     `${nombreCompleto(buscar("aprendices", m.aprendizId))} en ${buscar("cursos", m.cursoId)?.nombre ?? "curso eliminado"}`,
   ]);
 
+/* ---------- Tipo de documento (retrocompatible con registros sin tipoDocumento en BD) ---------- */
+const TIPOS_DOCUMENTO = [
+  ["CC", "CC · Cédula de ciudadanía"],
+  ["TI", "TI · Tarjeta de identidad"],
+  ["CE", "CE · Cédula de extranjería"],
+  ["PPT", "PPT · Permiso por Protección Temporal"],
+  ["Pasaporte", "Pasaporte"],
+];
+
+function edadEnAnios(fechaNac) {
+  if (!fechaReal(fechaNac)) return null;
+  const hoyD = new Date();
+  const [y, m, d] = fechaNac.split("-").map(Number);
+  let edad = hoyD.getFullYear() - y;
+  if (hoyD.getMonth() + 1 < m || (hoyD.getMonth() + 1 === m && hoyD.getDate() < d)) edad -= 1;
+  return edad;
+}
+
+function tipoDocumentoDe(r, porDefecto = "CC") {
+  if (r?.tipoDocumento) return r.tipoDocumento;
+  const edad = edadEnAnios(r?.fechaNacimiento);
+  if (edad !== null && edad < 18) return "TI";
+  return porDefecto;
+}
+
 /* ---------- Campos compartidos (mismos límites en todos los recursos) ---------- */
-const F_DOCUMENTO = { n: "documento", t: "Documento", tipo: "text", inputmode: "numeric", pattern: "[0-9]{5,12}", title: "solo números, entre 5 y 12 dígitos", largo: [5, 12], unico: true };
+const F_TIPO_DOCUMENTO = { n: "tipoDocumento", t: "Tipo de documento", tipo: "select", opciones: TIPOS_DOCUMENTO, defecto: () => "CC" };
+const F_DOCUMENTO = { n: "documento", t: "Número de documento", tipo: "text", inputmode: "numeric", pattern: "[0-9]{5,12}", title: "solo números, entre 5 y 12 dígitos", largo: [5, 12], unico: true };
 const F_NOMBRES = { n: "nombres", t: "Nombres", tipo: "text", patron: "nombre", largo: [2, 50] };
 const F_APELLIDOS = { n: "apellidos", t: "Apellidos", tipo: "text", patron: "nombre", largo: [2, 50] };
 const F_CORREO = { n: "correo", t: "Correo", tipo: "email", largo: [5, 100], unico: true };
@@ -76,22 +105,36 @@ const RECURSOS = {
   programas: {
     titulo: "Programas",
     singular: "programa",
-    subtitulo: "Programas de formación disponibles.",
+    subtitulo: "Programas de formación disponibles y sus relaciones.",
     etiqueta: (r) => `el programa ${r.nombre}`,
     columnas: [
       ["Programa", (r) => `${esc(r.nombre)}<small>${esc(r.codigo)}</small>`],
       ["Nivel", (r) => esc(r.nivel)],
       ["Duración", (r) => `${esc(r.duracion)} meses`],
+      ["Relacionados", (r) => {
+        const c = datos.cursos.filter((x) => String(x.programaId) === String(r.id)).length;
+        const a = datos.aprendices.filter((x) => String(x.programaId) === String(r.id)).length;
+        return `${c} curso${c === 1 ? "" : "s"}<small>${a} ${a === 1 ? "aprendiz" : "aprendices"}</small>`;
+      }],
       ["Estado", (r) => estado(r.estado)],
     ],
     campos: [
-      { n: "nombre", t: "Nombre", tipo: "text", ancho: true, largo: [3, 100] },
+      { n: "nombre", t: "Nombre", tipo: "text", ancho: true, patron: "texto", largo: [3, 100] },
       { n: "codigo", t: "Código", tipo: "text", patron: "codigo", largo: [3, 20], mayus: true, unico: true },
       { n: "nivel", t: "Nivel", tipo: "select", opciones: [["Tecnólogo", "Tecnólogo"], ["Técnico", "Técnico"]] },
-      { n: "duracion", t: "Duración (meses)", tipo: "number", min: 1, max: 60, entero: true, num: true },
+      { n: "duracion", t: "Duración (meses)", tipo: "number", inputmode: "numeric", min: 1, max: 30, entero: true, num: true },
       { n: "estado", t: "Estado", tipo: "select", opciones: ESTADO_BOOL, bool: true },
     ],
-    dependencias: [],
+    dependencias: [
+      ["cursos", "programaId", "curso", "cursos"],
+      ["aprendices", "programaId", "aprendiz", "aprendices"],
+    ],
+    reglas: (d) => {
+      const maxMeses = d.nivel === "Técnico" ? 27 : 30;
+      return Number.isFinite(d.duracion) && d.duracion > maxMeses
+        ? [`Duración (meses): para nivel ${d.nivel} el máximo permitido es ${maxMeses} meses.`]
+        : [];
+    },
   },
   aprendices: {
     titulo: "Aprendices",
@@ -99,23 +142,29 @@ const RECURSOS = {
     subtitulo: "Personas inscritas en formación.",
     etiqueta: (r) => `a ${nombreCompleto(r)}`,
     columnas: [
-      ["Aprendiz", (r) => `${esc(nombreCompleto(r))}<small>CC ${esc(r.documento)}</small>`],
+      ["Aprendiz", (r) => `${esc(nombreCompleto(r))}<small>${esc(tipoDocumentoDe(r))} ${esc(r.documento)} · ${esc(buscar("programas", r.programaId)?.codigo ?? "Sin programa")}</small>`],
       ["Contacto", (r) => `${esc(r.correo)}<small>${esc(r.telefono)}</small>`],
       ["Nacimiento", (r) => esc(r.fechaNacimiento)],
       ["Ciudad", (r) => esc(r.ciudad)],
       ["Estado", (r) => estado(r.estado)],
     ],
     campos: [
+      F_TIPO_DOCUMENTO,
       F_DOCUMENTO,
       F_NOMBRES,
       F_APELLIDOS,
       F_CORREO,
-      { n: "telefono", t: "Teléfono", tipo: "tel", inputmode: "numeric", pattern: "[0-9]{10}", title: "10 dígitos, sin espacios", largo: [10, 10] },
+      { n: "telefono", t: "Teléfono", tipo: "tel", inputmode: "numeric", pattern: "[0-9]{10}", title: "solo números, 10 dígitos sin espacios", largo: [10, 10] },
       { n: "fechaNacimiento", t: "Fecha de nacimiento", tipo: "date", min: () => haceAnios(100), max: () => haceAnios(14), ayuda: "el aprendiz debe tener entre 14 y 100 años" },
       { n: "ciudad", t: "Ciudad", tipo: "text", patron: "lugar", largo: [2, 60] },
+      { n: "programaId", t: "Programa", tipo: "select", opciones: opProgramas, fk: true, ref: "programas", ancho: true },
       { n: "estado", t: "Estado", tipo: "select", opciones: ESTADO_TEXTO },
     ],
     dependencias: [["matriculas", "aprendizId", "matrícula", "matrículas"]],
+    reglas: (d, { cambio }) => {
+      const p = buscar("programas", d.programaId);
+      return p && cambio("programaId") && p.estado !== true ? ["Programa: el programa seleccionado está inactivo."] : [];
+    },
   },
   instructores: {
     titulo: "Instructores",
@@ -123,17 +172,18 @@ const RECURSOS = {
     subtitulo: "Equipo docente y su especialidad.",
     etiqueta: (r) => `a ${nombreCompleto(r)}`,
     columnas: [
-      ["Instructor", (r) => `${esc(nombreCompleto(r))}<small>CC ${esc(r.documento)}</small>`],
+      ["Instructor", (r) => `${esc(nombreCompleto(r))}<small>${esc(tipoDocumentoDe(r))} ${esc(r.documento)}</small>`],
       ["Correo", (r) => esc(r.correo)],
       ["Especialidad", (r) => esc(r.especialidad)],
       ["Estado", (r) => estado(r.estado)],
     ],
     campos: [
+      F_TIPO_DOCUMENTO,
       F_DOCUMENTO,
       F_NOMBRES,
       F_APELLIDOS,
       F_CORREO,
-      { n: "especialidad", t: "Especialidad", tipo: "text", largo: [3, 100] },
+      { n: "especialidad", t: "Especialidad", tipo: "text", patron: "texto", largo: [3, 100] },
       { n: "estado", t: "Estado", tipo: "select", opciones: ESTADO_BOOL, bool: true },
     ],
     dependencias: [["cursos", "instructorId", "curso", "cursos"]],
@@ -141,25 +191,38 @@ const RECURSOS = {
   cursos: {
     titulo: "Cursos",
     singular: "curso",
-    subtitulo: "Oferta de cursos con su instructor.",
+    subtitulo: "Oferta de cursos con su programa e instructor.",
     etiqueta: (r) => `el curso ${r.nombre}`,
     columnas: [
       ["Curso", (r) => `${esc(r.nombre)}<small>${esc(r.descripcion)}</small>`],
-      ["Horas", (r) => esc(r.horas)],
+      ["Programa", (r) => esc(buscar("programas", r.programaId)?.codigo ?? buscar("programas", r.programaId)?.nombre ?? "—")],
+      ["Horas", (r) => `${esc(r.horas)} h`],
       ["Instructor", (r) => esc(nombreCompleto(buscar("instructores", r.instructorId)))],
       ["Estado", (r) => estado(r.estado)],
     ],
     campos: [
-      { n: "nombre", t: "Nombre", tipo: "text", ancho: true, largo: [3, 100] },
-      { n: "descripcion", t: "Descripción", tipo: "textarea", ancho: true, largo: [5, 255] },
-      { n: "horas", t: "Horas", tipo: "number", min: 1, max: 2000, entero: true, num: true },
+      { n: "nombre", t: "Nombre", tipo: "text", ancho: true, patron: "texto", largo: [3, 100] },
+      { n: "descripcion", t: "Descripción", tipo: "textarea", ancho: true, patron: "texto", largo: [5, 255] },
+      { n: "horas", t: "Horas (20 a 400)", tipo: "number", inputmode: "numeric", min: 20, max: 400, entero: true, num: true },
+      { n: "programaId", t: "Programa", tipo: "select", opciones: opProgramas, fk: true, ref: "programas" },
       { n: "instructorId", t: "Instructor", tipo: "select", opciones: opInstructores, fk: true, ref: "instructores" },
       { n: "estado", t: "Estado", tipo: "select", opciones: [["Disponible", "Disponible"], ["No disponible", "No disponible"]] },
     ],
     dependencias: [["matriculas", "cursoId", "matrícula", "matrículas"]],
-    reglas: (d, { cambio }) => {
+    reglas: (d, { idActual, cambio }) => {
+      const er = [];
+      const repetido = datos.cursos.some(
+        (c) =>
+          String(c.id) !== String(idActual) &&
+          String(c.programaId) === String(d.programaId) &&
+          String(c.nombre ?? "").trim().toLowerCase() === String(d.nombre ?? "").trim().toLowerCase()
+      );
+      if (repetido) er.push("Nombre: ya existe un curso con ese nombre en el programa seleccionado.");
+      const p = buscar("programas", d.programaId);
+      if (p && cambio("programaId") && p.estado !== true) er.push("Programa: el programa seleccionado está inactivo.");
       const i = buscar("instructores", d.instructorId);
-      return i && cambio("instructorId") && i.estado !== true ? ["Instructor: el instructor seleccionado está inactivo."] : [];
+      if (i && cambio("instructorId") && i.estado !== true) er.push("Instructor: el instructor seleccionado está inactivo.");
+      return er;
     },
   },
   matriculas: {
@@ -198,7 +261,10 @@ const RECURSOS = {
   calificaciones: {
     titulo: "Calificaciones",
     singular: "calificación",
-    subtitulo: "Notas registradas por matrícula (escala de 0 a 5).",
+    subtitulo: "Notas registradas por matrícula (escala de 0 a 5). El historial académico no se elimina; usa Editar si requieres corregir una nota.",
+    // Las calificaciones no se pueden eliminar porque forman parte del historial académico oficial
+    // y garantizan la trazabilidad e integridad de las evaluaciones; ante un error se deben editar.
+    noEliminable: true,
     etiqueta: (r) => `la nota ${Number(r.nota).toFixed(1)} de ${nombreCompleto(buscar("aprendices", buscar("matriculas", r.matriculaId)?.aprendizId))}`,
     columnas: [
       ["Aprendiz", (r) => esc(nombreCompleto(buscar("aprendices", buscar("matriculas", r.matriculaId)?.aprendizId)))],
@@ -209,16 +275,21 @@ const RECURSOS = {
     ],
     campos: [
       { n: "matriculaId", t: "Matrícula", tipo: "select", opciones: opMatriculas, fk: true, ref: "matriculas", ancho: true },
-      { n: "nota", t: "Nota (0 a 5)", tipo: "number", min: 0, max: 5, step: 0.1, decimales: 1, num: true },
+      { n: "nota", t: "Nota (0 a 5)", tipo: "number", inputmode: "decimal", min: 0, max: 5, step: 0.1, decimales: 1, num: true },
       { n: "fecha", t: "Fecha", tipo: "date", defecto: hoy, min: FECHA_MIN, max: hoy },
-      { n: "observacion", t: "Observación", tipo: "text", ancho: true, largo: [3, 200] },
+      { n: "observacion", t: "Observación", tipo: "text", ancho: true, patron: "texto", largo: [3, 200] },
     ],
     dependencias: [],
-    reglas: (d) => {
+    reglas: (d, { cambio }) => {
+      const er = [];
       const m = buscar("matriculas", d.matriculaId);
-      return m && m.fechaMatricula && d.fecha < m.fechaMatricula
-        ? [`Fecha: no puede ser anterior a la fecha de matrícula (${m.fechaMatricula}).`]
-        : [];
+      if (m && cambio("matriculaId") && m.estado !== "Matriculado") {
+        er.push("Matrícula: no se pueden registrar calificaciones en una matrícula retirada.");
+      }
+      if (m && m.fechaMatricula && d.fecha < m.fechaMatricula) {
+        er.push(`Fecha: no puede ser anterior a la fecha de matrícula (${m.fechaMatricula}).`);
+      }
+      return er;
     },
   },
 };
@@ -466,8 +537,10 @@ function pintarTabla(filtro = "") {
   const cuerpo = filas.length
     ? filas.map((r) => `<tr>${cfg.columnas.map(([t, f]) => `<td data-label="${esc(t)}"><div class="celda">${f(r)}</div></td>`).join("")}
         <td class="acciones" data-label="Acciones">
-          <button class="btn-fila" data-accion="editar" data-id="${esc(r.id)}" aria-label="Editar ${esc(cfg.singular)}">Editar</button>
-          <button class="btn-fila peligro-texto" data-accion="eliminar" data-id="${esc(r.id)}" aria-label="Eliminar ${esc(cfg.singular)}">Eliminar</button>
+          <div class="acciones-grupo">
+            <button class="btn-fila" data-accion="editar" data-id="${esc(r.id)}" aria-label="Editar ${esc(cfg.singular)}">Editar</button>
+            ${cfg.noEliminable ? "" : `<button class="btn-fila peligro-texto" data-accion="eliminar" data-id="${esc(r.id)}" aria-label="Eliminar ${esc(cfg.singular)}">Eliminar</button>`}
+          </div>
         </td></tr>`).join("")
     : `<tr><td colspan="${cfg.columnas.length + 1}" class="vacio">${
         q ? `No hay resultados para “${esc(filtro)}”. Prueba con otra palabra.`
@@ -565,13 +638,153 @@ function campoHTML(c, valor) {
   return `<div class="campo${c.ancho ? " ancho" : ""}"><label for="${id}">${c.t}</label>${control}</div>`;
 }
 
+const TECLAS_NAVEGACION = new Set([
+  "Backspace", "Delete", "Tab", "Escape", "Enter",
+  "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End",
+]);
+
+function modoEntradaCampo(c) {
+  if (c.n === "documento") {
+    return () => (document.getElementById("campo_tipoDocumento")?.value === "Pasaporte" ? "alfanum" : "digitos");
+  }
+  if (c.n === "telefono") return () => "digitos";
+  if (c.num) return () => (c.entero ? "entero" : "decimal");
+  return null;
+}
+
+function restringirEntradaNumerica(el, obtenerModo) {
+  const limpiarTexto = (s, modo) => {
+    if (modo === "alfanum") return s.replace(/[^A-Za-z0-9]+/g, "");
+    if (modo === "decimal") {
+      const norm = s.replace(/,/g, ".").replace(/[^\d.]+/g, "");
+      const partes = norm.split(".");
+      return partes.length > 1 ? `${partes[0]}.${partes.slice(1).join("").slice(0, 1)}` : norm;
+    }
+    return s.replace(/\D+/g, "");
+  };
+
+  el.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || TECLAS_NAVEGACION.has(e.key) || e.key.length !== 1) return;
+    const modo = obtenerModo();
+    if (modo === "alfanum") {
+      if (!/^[A-Za-z0-9]$/.test(e.key)) e.preventDefault();
+      return;
+    }
+    if (modo === "decimal") {
+      if (!/^[\d.,]$/.test(e.key) || ((e.key === "." || e.key === ",") && el.value.includes("."))) e.preventDefault();
+      return;
+    }
+    if (!/^\d$/.test(e.key)) e.preventDefault();
+  });
+
+  el.addEventListener("beforeinput", (e) => {
+    if (e.data == null) return;
+    const modo = obtenerModo();
+    const ok =
+      modo === "alfanum"
+        ? /^[A-Za-z0-9]+$/.test(e.data)
+        : modo === "decimal"
+          ? /^[\d.,]+$/.test(e.data)
+          : /^\d+$/.test(e.data);
+    if (!ok) e.preventDefault();
+  });
+
+  el.addEventListener("paste", (e) => {
+    const texto = (e.clipboardData || window.clipboardData)?.getData("text") ?? "";
+    const modo = obtenerModo();
+    const limpio = limpiarTexto(texto, modo);
+    if (limpio === texto) return;
+    e.preventDefault();
+    if (!limpio) return;
+    if (el.type === "number") {
+      el.value = limpio;
+    } else {
+      const max = el.maxLength > 0 ? el.maxLength : Infinity;
+      const ini = el.selectionStart ?? el.value.length;
+      const fin = el.selectionEnd ?? el.value.length;
+      el.value = (el.value.slice(0, ini) + limpio + el.value.slice(fin)).slice(0, max);
+    }
+  });
+
+  el.addEventListener("input", () => {
+    const modo = obtenerModo();
+    if (el.type === "number") {
+      if (el.validity.badInput) return;
+      if (modo === "decimal" && /\.\d{2,}$/.test(el.value)) {
+        el.value = el.value.replace(/(\.\d)\d+/, "$1");
+      } else if (modo === "entero") {
+        const soloDig = el.value.replace(/\D+/g, "");
+        if (el.value !== soloDig) el.value = soloDig;
+      }
+      return;
+    }
+    const max = el.maxLength > 0 ? el.maxLength : Infinity;
+    const filtro = modo === "alfanum" ? /[^A-Za-z0-9]+/g : /\D+/g;
+    const limpio = el.value.replace(filtro, "").slice(0, max);
+    if (el.value !== limpio) el.value = limpio;
+  });
+}
+
+function actualizarAtributosDocumento() {
+  const selTipo = document.getElementById("campo_tipoDocumento");
+  const inpDoc = document.getElementById("campo_documento");
+  if (!selTipo || !inpDoc) return;
+  if (selTipo.value === "Pasaporte") {
+    inpDoc.inputMode = "text";
+    inpDoc.pattern = "[A-Za-z0-9]{5,15}";
+    inpDoc.minLength = 5;
+    inpDoc.maxLength = 15;
+    inpDoc.title = "letras y números, entre 5 y 15 caracteres";
+    inpDoc.value = inpDoc.value.replace(/[^A-Za-z0-9]+/g, "").slice(0, 15);
+  } else {
+    inpDoc.inputMode = "numeric";
+    inpDoc.pattern = "[0-9]{5,12}";
+    inpDoc.minLength = 5;
+    inpDoc.maxLength = 12;
+    inpDoc.title = "solo números, entre 5 y 12 dígitos";
+    inpDoc.value = inpDoc.value.replace(/\D+/g, "").slice(0, 12);
+  }
+}
+
+function actualizarAtributosDuracion() {
+  const selNivel = document.getElementById("campo_nivel");
+  const inpDur = document.getElementById("campo_duracion");
+  if (!selNivel || !inpDur) return;
+  const maxMeses = selNivel.value === "Técnico" ? 27 : 30;
+  inpDur.max = String(maxMeses);
+  inpDur.placeholder = `1 a ${maxMeses} meses`;
+  inpDur.title = `Entre 1 y ${maxMeses} meses para nivel ${selNivel.value}`;
+}
+
 function abrirFormulario(registro = null) {
   const cfg = RECURSOS[vistaActual];
   editandoId = registro ? registro.id : null;
   document.getElementById("dialogoTitulo").textContent = `${registro ? "Editar" : "Agregar"} ${cfg.singular}`;
   document.getElementById("campos").innerHTML = cfg.campos
-    .map((c) => campoHTML(c, registro ? registro[c.n] : c.defecto?.()))
+    .map((c) => {
+      const val = registro
+        ? c.n === "tipoDocumento"
+          ? tipoDocumentoDe(registro)
+          : registro[c.n]
+        : c.defecto?.();
+      return campoHTML(c, val);
+    })
     .join("");
+  for (const c of cfg.campos) {
+    const obtenerModo = modoEntradaCampo(c);
+    const el = document.getElementById(`campo_${c.n}`);
+    if (obtenerModo && el) restringirEntradaNumerica(el, obtenerModo);
+  }
+  const selTipo = document.getElementById("campo_tipoDocumento");
+  if (selTipo) {
+    selTipo.addEventListener("change", actualizarAtributosDocumento);
+    actualizarAtributosDocumento();
+  }
+  const selNivel = document.getElementById("campo_nivel");
+  if (selNivel) {
+    selNivel.addEventListener("change", actualizarAtributosDuracion);
+    actualizarAtributosDuracion();
+  }
   errorForm.hidden = true;
   dialogo.showModal();
 }
@@ -580,18 +793,26 @@ document.getElementById("btnNuevo").addEventListener("click", () => abrirFormula
 document.getElementById("cancelar").addEventListener("click", () => dialogo.close());
 
 function normalizar(c, v) {
-  if (c.num) return v.trim() === "" ? NaN : Number(v);
+  if (c.num) {
+    const t = v.trim();
+    if (t === "") return NaN;
+    const re = c.entero ? /^\d+$/ : /^\d+(?:\.\d+)?$/;
+    return re.test(t) ? Number(t) : NaN;
+  }
   if (c.bool) return v === "true";
   if (c.fk) return /^\d+$/.test(v) ? Number(v) : v; // los ids viejos son números, los nuevos texto
   if (c.tipo === "email") return v.trim().toLowerCase();
   if (c.mayus) return v.replace(/\s+/g, " ").trim().toUpperCase();
-  if (c.tipo === "textarea") return v.trim();
+  if (c.tipo === "textarea") return v.replace(/\s+/g, " ").trim();
   return v.replace(/\s+/g, " ").trim(); // quita espacios sobrantes
 }
 
 function leerFormulario(cfg) {
   const cuerpo = {};
   for (const c of cfg.campos) cuerpo[c.n] = normalizar(c, formulario.querySelector(`[name="${c.n}"]`).value);
+  if (cuerpo.tipoDocumento === "Pasaporte" && typeof cuerpo.documento === "string") {
+    cuerpo.documento = cuerpo.documento.toUpperCase();
+  }
   return cuerpo;
 }
 
@@ -608,7 +829,7 @@ function validar(recurso, cuerpo, idActual) {
     if (c.bool) continue;
 
     if (c.num) {
-      if (!Number.isFinite(v)) { error("debe ser un número."); continue; }
+      if (!Number.isFinite(v)) { error("solo permite números válidos."); continue; }
       const mn = resolver(c.min), mx = resolver(c.max);
       if (mn != null && v < mn) error(`debe ser mayor o igual a ${mn}.`);
       if (mx != null && v > mx) error(`debe ser menor o igual a ${mx}.`);
@@ -639,6 +860,25 @@ function validar(recurso, cuerpo, idActual) {
     }
 
     const antes = errores.length;
+    if (c.n === "documento") {
+      const esPasaporte = cuerpo.tipoDocumento === "Pasaporte";
+      const [mn, mx] = esPasaporte ? [5, 15] : [5, 12];
+      if (v.length < mn || v.length > mx) {
+        error(`debe tener entre ${mn} y ${mx} ${esPasaporte ? "caracteres" : "dígitos"} (tiene ${v.length}).`);
+      } else if (esPasaporte && !/^[A-Za-z0-9]{5,15}$/.test(v)) {
+        error("en Pasaporte solo permite letras y números (5 a 15 caracteres).");
+      } else if (!esPasaporte && !/^[0-9]{5,12}$/.test(v)) {
+        error("solo números, entre 5 y 12 dígitos.");
+      }
+      if (errores.length === antes && c.unico) {
+        const repetido = datos[recurso].some(
+          (x) => String(x.id) !== String(idActual) && String(x[c.n] ?? "").trim().toLowerCase() === v.toLowerCase()
+        );
+        if (repetido) error("ya existe otro registro con este valor.");
+      }
+      continue;
+    }
+
     if (c.largo) {
       const [mn, mx] = c.largo;
       if (v.length < mn || v.length > mx) {
@@ -648,6 +888,7 @@ function validar(recurso, cuerpo, idActual) {
     if (errores.length > antes) continue; // ya falló el largo: no repetir otros errores del mismo campo
     if (c.patron && !PATRONES[c.patron].re.test(v)) error(`${PATRONES[c.patron].msg}.`);
     if (c.pattern && !new RegExp(`^(?:${c.pattern})$`, "u").test(v)) error(`${c.title}.`);
+    if (c.n === "telefono" && TEL_REPETIDO_RE.test(v)) error("no puede tener todos los dígitos iguales.");
     if (c.tipo === "email" && !EMAIL_RE.test(v)) error("formato no válido (ejemplo: nombre@dominio.com).");
     if (c.unico) {
       const repetido = datos[recurso].some(
@@ -685,12 +926,15 @@ formulario.addEventListener("submit", async (e) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(editando ? { ...cuerpo, id: editandoId } : cuerpo),
     });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    if (!r.ok) {
+      const errBody = await r.json().catch(() => ({}));
+      throw new Error(errBody.error || `HTTP ${r.status}`);
+    }
     await recargar();
     dialogo.close();
     aviso("Guardado.");
-  } catch {
-    errorForm.textContent = "No se pudo guardar. Verifica que el servidor esté corriendo e inténtalo de nuevo.";
+  } catch (err) {
+    errorForm.textContent = err?.message && !err.message.startsWith("HTTP ") ? err.message : "No se pudo guardar. Verifica que el servidor esté corriendo e inténtalo de nuevo.";
     errorForm.hidden = false;
   } finally {
     boton.disabled = false;
@@ -703,14 +947,19 @@ const dialogoEliminar = document.getElementById("dialogoEliminar");
 
 function pedirEliminar(registro) {
   const cfg = RECURSOS[vistaActual];
+  // Bloqueo en interfaz: las calificaciones no se eliminan para conservar la auditoría e historial académico.
+  if (cfg.noEliminable) {
+    aviso("Las calificaciones no se pueden eliminar porque forman parte del historial académico oficial.", true);
+    return;
+  }
+  const motivos = [];
   for (const [recurso, campo, singular, plural] of cfg.dependencias) {
     const n = datos[recurso].filter((x) => String(x[campo]) === String(registro.id)).length;
-    if (n) {
-      aviso(n === 1
-        ? `No se puede eliminar: hay 1 ${singular} que depende de este registro. Primero elimínala.`.replace("elimínala", singular === "curso" ? "elimínalo" : "elimínala")
-        : `No se puede eliminar: hay ${n} ${plural} que dependen de este registro. Primero elimínalos.`.replace("elimínalos", plural === "cursos" ? "elimínalos" : "elimínalas"), true);
-      return;
-    }
+    if (n) motivos.push(`${n} ${n === 1 ? singular : plural}`);
+  }
+  if (motivos.length) {
+    aviso(`No se puede eliminar: tiene registros relacionados (${motivos.join(", ")}). Primero elimina o reasigna esas relaciones.`, true);
+    return;
   }
   porEliminar = { recurso: vistaActual, id: registro.id };
   document.getElementById("eliminarTitulo").textContent = `Eliminar ${cfg.singular}`;
@@ -723,13 +972,17 @@ dialogoEliminar.addEventListener("close", async () => {
   const pendiente = porEliminar;
   porEliminar = null;
   if (dialogoEliminar.returnValue !== "ok" || !pendiente) return;
+  if (RECURSOS[pendiente.recurso]?.noEliminable) return;
   try {
     const r = await fetch(`${API}/${pendiente.recurso}/${encodeURIComponent(pendiente.id)}`, { method: "DELETE" });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    if (!r.ok) {
+      const errBody = await r.json().catch(() => ({}));
+      throw new Error(errBody.error || `HTTP ${r.status}`);
+    }
     await recargar();
     aviso("Eliminado.");
-  } catch {
-    aviso("No se pudo eliminar. Verifica que el servidor esté corriendo e inténtalo de nuevo.", true);
+  } catch (err) {
+    aviso(err?.message && !err.message.startsWith("HTTP ") ? err.message : "No se pudo eliminar. Verifica que el servidor esté corriendo e inténtalo de nuevo.", true);
   }
 });
 
