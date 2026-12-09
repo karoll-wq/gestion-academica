@@ -168,7 +168,7 @@ function encolarEscritura(tarea) {
   return siguiente;
 }
 
-function reenviarAApi(req, res, rutaDestino, cuerpoSerializado = null) {
+function reenviarAApi(req, res, rutaDestino, cuerpoSerializado = null, metodoOverride = null) {
   const headers = {
     host: `${API_HOST}:${API_PUERTO}`,
     accept: req.headers.accept || "application/json",
@@ -183,7 +183,7 @@ function reenviarAApi(req, res, rutaDestino, cuerpoSerializado = null) {
       host: API_HOST,
       port: API_PUERTO,
       path: rutaDestino,
-      method: req.method,
+      method: metodoOverride || req.method,
       agent: agenteApi,
       headers,
     },
@@ -212,6 +212,58 @@ function reenviarAApi(req, res, rutaDestino, cuerpoSerializado = null) {
   } else {
     destino.end();
   }
+}
+
+function responderGetSinEliminados(req, res, rutaDestino, esElementoIndividual) {
+  const reqApi = http.request(
+    {
+      host: API_HOST,
+      port: API_PUERTO,
+      path: rutaDestino,
+      method: "GET",
+      agent: agenteApi,
+      headers: { accept: req.headers.accept || "application/json" },
+    },
+    (r) => {
+      const chunks = [];
+      r.on("data", (c) => chunks.push(c));
+      r.on("end", () => {
+        const crudo = Buffer.concat(chunks).toString("utf8");
+        if (r.statusCode !== 200) {
+          res.writeHead(r.statusCode, { ...r.headers, ...CABECERAS_SEGURIDAD });
+          res.end(crudo);
+          return;
+        }
+        try {
+          const data = JSON.parse(crudo);
+          if (esElementoIndividual) {
+            if (data && data.eliminado === true) {
+              return jsonRespuesta(res, 404, { error: "Registro no encontrado." });
+            }
+            return jsonRespuesta(res, 200, data);
+          }
+          const filtrado = Array.isArray(data)
+            ? data.filter((x) => !x?.eliminado)
+            : data && Array.isArray(data.data)
+              ? { ...data, data: data.data.filter((x) => !x?.eliminado) }
+              : data;
+          return jsonRespuesta(res, 200, filtrado);
+        } catch {
+          res.writeHead(r.statusCode, { ...r.headers, ...CABECERAS_SEGURIDAD });
+          res.end(crudo);
+        }
+      });
+    }
+  );
+  reqApi.setTimeout(TIMEOUT_UPSTREAM_MS, () => {
+    reqApi.destroy();
+    texto(res, 504, "Tiempo de espera agotado al consultar el servidor de datos.");
+  });
+  reqApi.on("error", () => {
+    texto(res, 502, "El servidor de datos no responde. ¿Está corriendo json-server?");
+  });
+  req.on("aborted", () => reqApi.destroy());
+  reqApi.end();
 }
 
 async function manejarApi(req, res, urlObj) {
@@ -258,12 +310,18 @@ async function manejarApi(req, res, urlObj) {
     );
   }
 
-  const rutaDestino = `/${recurso}${id ? `/${encodeURIComponent(id)}` : ""}${urlObj.search}`;
+  const incluirEliminados = urlObj.searchParams.get("incluirEliminados") === "1";
+  const params = new URLSearchParams(urlObj.searchParams);
+  params.delete("incluirEliminados");
+  const queryLimpia = params.toString() ? `?${params.toString()}` : "";
+  const rutaDestino = `/${recurso}${id ? `/${encodeURIComponent(id)}` : ""}${queryLimpia}`;
 
   if (metodo === "GET") {
-    return reenviarAApi(req, res, rutaDestino);
+    if (incluirEliminados) return reenviarAApi(req, res, rutaDestino);
+    return responderGetSinEliminados(req, res, rutaDestino, Boolean(id));
   }
 
+  // Eliminado suave (soft delete): valida dependencias y marca eliminado=true mediante PATCH en lugar de borrar el objeto.
   if (metodo === "DELETE") {
     try {
       const resultado = await encolarEscritura(() =>
@@ -272,7 +330,11 @@ async function manejarApi(req, res, urlObj) {
       if (resultado.status !== 200) {
         return jsonRespuesta(res, resultado.status, { error: resultado.error });
       }
-      return reenviarAApi(req, res, rutaDestino);
+      const marcaBorrado = JSON.stringify({
+        eliminado: true,
+        eliminadoEn: new Date().toISOString(),
+      });
+      return reenviarAApi(req, res, rutaDestino, marcaBorrado, "PATCH");
     } catch {
       return texto(res, 502, "El servidor de datos no responde. ¿Está corriendo json-server?");
     }

@@ -57,6 +57,12 @@ function textoLimpio(v, maxLen = 255) {
   return limpio.length <= maxLen ? limpio : null;
 }
 
+function esIdValido(v) {
+  if (typeof v !== "string" && typeof v !== "number") return false;
+  const s = String(v).trim();
+  return s.length >= 1 && s.length <= 64;
+}
+
 const ESQUEMAS = {
   programas: {
     campos: ["nombre", "codigo", "nivel", "duracion", "estado"],
@@ -91,15 +97,15 @@ const ESQUEMAS = {
         errs.push("Nombres inválidos.");
       if (typeof d.apellidos !== "string" || d.apellidos.length < 2 || d.apellidos.length > 50 || !RE_NOMBRE.test(d.apellidos))
         errs.push("Apellidos inválidos.");
-      if (typeof d.correo !== "string" || d.correo.length < 5 || d.correo.length > 100 || !RE_EMAIL.test(d.correo))
-        errs.push("Correo inválido.");
+      if (typeof d.correo !== "string" || d.correo.length < 6 || d.correo.length > 100 || !RE_EMAIL.test(d.correo))
+        errs.push("Correo inválido (6-100 caracteres).");
       if (typeof d.telefono !== "string" || !RE_TEL.test(d.telefono) || RE_TEL_REPETIDO.test(d.telefono))
         errs.push("Teléfono inválido (10 dígitos válidos).");
       if (!esFechaReal(d.fechaNacimiento) || d.fechaNacimiento < haceAnios(100) || d.fechaNacimiento > haceAnios(14))
         errs.push("Fecha de nacimiento inválida.");
       if (typeof d.ciudad !== "string" || d.ciudad.length < 2 || d.ciudad.length > 60 || !RE_LUGAR.test(d.ciudad))
         errs.push("Ciudad inválida.");
-      if (d.programaId === undefined || d.programaId === null || String(d.programaId).trim() === "")
+      if (!esIdValido(d.programaId))
         errs.push("Programa obligatorio.");
       if (!["Activo", "Inactivo"].includes(d.estado)) errs.push("Estado inválido.");
       return errs;
@@ -117,8 +123,8 @@ const ESQUEMAS = {
         errs.push("Nombres inválidos.");
       if (typeof d.apellidos !== "string" || d.apellidos.length < 2 || d.apellidos.length > 50 || !RE_NOMBRE.test(d.apellidos))
         errs.push("Apellidos inválidos.");
-      if (typeof d.correo !== "string" || d.correo.length < 5 || d.correo.length > 100 || !RE_EMAIL.test(d.correo))
-        errs.push("Correo inválido.");
+      if (typeof d.correo !== "string" || d.correo.length < 6 || d.correo.length > 100 || !RE_EMAIL.test(d.correo))
+        errs.push("Correo inválido (6-100 caracteres).");
       if (typeof d.especialidad !== "string" || d.especialidad.trim().length < 3 || d.especialidad.trim().length > 100 || !RE_CON_LETRAS.test(d.especialidad))
         errs.push("Especialidad inválida.");
       if (typeof d.estado !== "boolean") errs.push("Estado debe ser booleano.");
@@ -136,9 +142,9 @@ const ESQUEMAS = {
       if (typeof d.descripcion !== "string" || d.descripcion.trim().length < 5 || d.descripcion.trim().length > 255 || !RE_CON_LETRAS.test(d.descripcion))
         errs.push("Descripción inválida.");
       if (!Number.isInteger(d.horas) || d.horas < 20 || d.horas > 400) errs.push("Horas inválidas (entero 20-400).");
-      if (d.programaId === undefined || d.programaId === null || String(d.programaId).trim() === "")
+      if (!esIdValido(d.programaId))
         errs.push("Programa obligatorio.");
-      if (d.instructorId === undefined || d.instructorId === null || String(d.instructorId).trim() === "")
+      if (!esIdValido(d.instructorId))
         errs.push("Instructor obligatorio.");
       if (!["Disponible", "No disponible"].includes(d.estado)) errs.push("Estado de curso inválido.");
       return errs;
@@ -150,9 +156,9 @@ const ESQUEMAS = {
     unicos: [],
     validar(d) {
       const errs = [];
-      if (d.aprendizId === undefined || d.aprendizId === null || String(d.aprendizId).trim() === "")
+      if (!esIdValido(d.aprendizId))
         errs.push("Aprendiz obligatorio.");
-      if (d.cursoId === undefined || d.cursoId === null || String(d.cursoId).trim() === "")
+      if (!esIdValido(d.cursoId))
         errs.push("Curso obligatorio.");
       if (!esFechaReal(d.fechaMatricula) || d.fechaMatricula < FECHA_MIN || d.fechaMatricula > hoyIso())
         errs.push("Fecha de matrícula inválida.");
@@ -166,7 +172,7 @@ const ESQUEMAS = {
     unicos: [],
     validar(d) {
       const errs = [];
-      if (d.matriculaId === undefined || d.matriculaId === null || String(d.matriculaId).trim() === "")
+      if (!esIdValido(d.matriculaId))
         errs.push("Matrícula obligatoria.");
       if (typeof d.nota !== "number" || !Number.isFinite(d.nota) || d.nota < 0 || d.nota > 5)
         errs.push("Nota inválida (0 a 5).");
@@ -189,7 +195,7 @@ function filtrarYNormalizar(recurso, cuerpo, esParcial = false) {
     let val = cuerpo[campo];
     if (campo === "tipoDocumento" && (val === undefined || val === null || val === "")) continue;
     if (typeof val === "string") {
-      val = campo === "descripcion" ? val.trim() : textoLimpio(val, 255) ?? val.trim();
+      val = textoLimpio(val, 255) ?? val.trim();
       if (campo === "correo") val = val.toLowerCase();
       if (campo === "codigo") val = val.toUpperCase();
       if (campo === "documento" && limpio.tipoDocumento === "Pasaporte") val = val.toUpperCase();
@@ -218,7 +224,7 @@ async function validarEscritura({ recurso, metodo, id, cuerpo, consultarApi }) {
 
   if (metodo === "PUT" || metodo === "PATCH") {
     const listaActual = await consultarApi(`/${recurso}`);
-    actual = listaActual.find((x) => String(x.id) === String(id));
+    actual = listaActual.find((x) => !x.eliminado && String(x.id) === String(id));
     if (!actual) return { status: 404, error: "Registro no encontrado." };
     registroFinal = esParcial ? { ...actual, ...datosLimpios } : { ...datosLimpios, id: actual.id };
   }
@@ -228,13 +234,13 @@ async function validarEscritura({ recurso, metodo, id, cuerpo, consultarApi }) {
     return { status: 400, error: errores.join(" ") };
   }
 
-  // Unicidad atómica en colección
+  // Unicidad atómica en colección (ignora registros con eliminado suave)
   if (esq.unicos.length > 0) {
     const lista = await consultarApi(`/${recurso}`);
     for (const campo of esq.unicos) {
       const val = String(registroFinal[campo] ?? "").trim().toLowerCase();
       const duplicado = lista.some(
-        (x) => String(x.id) !== String(id ?? "") && String(x[campo] ?? "").trim().toLowerCase() === val
+        (x) => !x.eliminado && String(x.id) !== String(id ?? "") && String(x[campo] ?? "").trim().toLowerCase() === val
       );
       if (duplicado) {
         return { status: 409, error: `Ya existe un registro con el mismo valor en '${campo}'.` };
@@ -242,10 +248,10 @@ async function validarEscritura({ recurso, metodo, id, cuerpo, consultarApi }) {
     }
   }
 
-  // Validaciones cruzadas y llaves foráneas
+  // Validaciones cruzadas y llaves foráneas (solo registros activos)
   if (recurso === "aprendices") {
     const programas = await consultarApi("/programas");
-    const prog = programas.find((p) => String(p.id) === String(registroFinal.programaId));
+    const prog = programas.find((p) => !p.eliminado && String(p.id) === String(registroFinal.programaId));
     if (!prog) return { status: 400, error: "El programa especificado no existe." };
     const cambioProg = !actual || String(actual.programaId) !== String(registroFinal.programaId);
     if (cambioProg && prog.estado !== true) {
@@ -261,20 +267,21 @@ async function validarEscritura({ recurso, metodo, id, cuerpo, consultarApi }) {
     ]);
     const repetido = cursos.some(
       (c) =>
+        !c.eliminado &&
         String(c.id) !== String(id ?? "") &&
         String(c.programaId) === String(registroFinal.programaId) &&
         String(c.nombre ?? "").trim().toLowerCase() === String(registroFinal.nombre ?? "").trim().toLowerCase()
     );
     if (repetido) return { status: 409, error: "Ya existe un curso con ese nombre en el programa seleccionado." };
 
-    const prog = programas.find((p) => String(p.id) === String(registroFinal.programaId));
+    const prog = programas.find((p) => !p.eliminado && String(p.id) === String(registroFinal.programaId));
     if (!prog) return { status: 400, error: "El programa especificado no existe." };
     const cambioProg = !actual || String(actual.programaId) !== String(registroFinal.programaId);
     if (cambioProg && prog.estado !== true) {
       return { status: 400, error: "El programa seleccionado está inactivo." };
     }
 
-    const inst = instructores.find((i) => String(i.id) === String(registroFinal.instructorId));
+    const inst = instructores.find((i) => !i.eliminado && String(i.id) === String(registroFinal.instructorId));
     if (!inst) return { status: 400, error: "El instructor especificado no existe." };
     const cambioInst = !actual || String(actual.instructorId) !== String(registroFinal.instructorId);
     if (cambioInst && inst.estado !== true) {
@@ -290,14 +297,15 @@ async function validarEscritura({ recurso, metodo, id, cuerpo, consultarApi }) {
     ]);
     const repetida = matriculas.some(
       (m) =>
+        !m.eliminado &&
         String(m.id) !== String(id ?? "") &&
         String(m.aprendizId) === String(registroFinal.aprendizId) &&
         String(m.cursoId) === String(registroFinal.cursoId)
     );
     if (repetida) return { status: 409, error: "Este aprendiz ya tiene una matrícula en este curso." };
 
-    const aprendiz = aprendices.find((a) => String(a.id) === String(registroFinal.aprendizId));
-    const curso = cursos.find((c) => String(c.id) === String(registroFinal.cursoId));
+    const aprendiz = aprendices.find((a) => !a.eliminado && String(a.id) === String(registroFinal.aprendizId));
+    const curso = cursos.find((c) => !c.eliminado && String(c.id) === String(registroFinal.cursoId));
     if (!aprendiz) return { status: 400, error: "El aprendiz especificado no existe." };
     if (!curso) return { status: 400, error: "El curso especificado no existe." };
 
@@ -313,7 +321,7 @@ async function validarEscritura({ recurso, metodo, id, cuerpo, consultarApi }) {
 
   if (recurso === "calificaciones") {
     const matriculas = await consultarApi("/matriculas");
-    const mat = matriculas.find((m) => String(m.id) === String(registroFinal.matriculaId));
+    const mat = matriculas.find((m) => !m.eliminado && String(m.id) === String(registroFinal.matriculaId));
     if (!mat) return { status: 400, error: "La matrícula especificada no existe." };
     const cambioMat = !actual || String(actual.matriculaId) !== String(registroFinal.matriculaId);
     if (cambioMat && mat.estado !== "Matriculado") {
@@ -341,14 +349,15 @@ async function validarBorrado({ recurso, id, consultarApi }) {
   }
 
   const lista = await consultarApi(`/${recurso}`);
-  if (!lista.some((x) => String(x.id) === String(id))) {
+  const actual = lista.find((x) => !x.eliminado && String(x.id) === String(id));
+  if (!actual) {
     return { status: 404, error: "Registro no encontrado." };
   }
 
   const bloqueos = [];
   for (const [depRecurso, depCampo] of esq.dependencias) {
     const deps = await consultarApi(`/${depRecurso}`);
-    const cantidad = deps.filter((x) => String(x[depCampo]) === String(id)).length;
+    const cantidad = deps.filter((x) => !x.eliminado && String(x[depCampo]) === String(id)).length;
     if (cantidad > 0) {
       bloqueos.push(`${cantidad} en ${depRecurso}`);
     }

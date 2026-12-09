@@ -98,7 +98,7 @@ const F_TIPO_DOCUMENTO = { n: "tipoDocumento", t: "Tipo de documento", tipo: "se
 const F_DOCUMENTO = { n: "documento", t: "Número de documento", tipo: "text", inputmode: "numeric", pattern: "[0-9]{5,12}", title: "solo números, entre 5 y 12 dígitos", largo: [5, 12], unico: true };
 const F_NOMBRES = { n: "nombres", t: "Nombres", tipo: "text", patron: "nombre", largo: [2, 50] };
 const F_APELLIDOS = { n: "apellidos", t: "Apellidos", tipo: "text", patron: "nombre", largo: [2, 50] };
-const F_CORREO = { n: "correo", t: "Correo", tipo: "email", largo: [5, 100], unico: true };
+const F_CORREO = { n: "correo", t: "Correo", tipo: "email", largo: [6, 100], unico: true };
 
 /* ---------- Configuración de cada recurso ---------- */
 const RECURSOS = {
@@ -304,7 +304,10 @@ async function cargarDatos() {
       return r.json();
     })
   );
-  nombres.forEach((n, i) => (datos[n] = respuestas[i]));
+  nombres.forEach((n, i) => {
+    const lista = Array.isArray(respuestas[i]) ? respuestas[i] : [];
+    datos[n] = lista.filter((x) => !x?.eliminado);
+  });
 }
 
 async function cargar() {
@@ -604,12 +607,18 @@ const formulario = document.getElementById("formulario");
 const errorForm = document.getElementById("errorForm");
 
 function atributos(c, claves) {
+  const rango = c.largo ? `${c.largo[0]} a ${c.largo[1]} caracteres` : "";
+  const titleAuto = c.patron
+    ? rango
+      ? `${PATRONES[c.patron].msg} (${rango})`
+      : PATRONES[c.patron].msg
+    : rango || null;
   const a = {
     min: resolver(c.min),
     max: resolver(c.max),
     step: c.step,
     pattern: c.pattern ?? (c.patron ? PATRONES[c.patron].src : null),
-    title: c.title ?? (c.patron ? PATRONES[c.patron].msg : null),
+    title: c.title ?? titleAuto,
     inputmode: c.inputmode,
   };
   if (c.largo) [a.minlength, a.maxlength] = c.largo;
@@ -630,7 +639,7 @@ function campoHTML(c, valor) {
       .map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(valor) ? " selected" : ""}>${esc(l)}</option>`)
       .join("")}</select>`;
   } else if (c.tipo === "textarea") {
-    control = `<textarea ${base} ${atributos(c, ["minlength", "maxlength"])} rows="3">${esc(valor)}</textarea>`;
+    control = `<textarea ${base} ${atributos(c, ["minlength", "maxlength", "title"])} rows="3">${esc(valor)}</textarea>`;
   } else {
     const extra = atributos(c, ["min", "max", "step", "pattern", "title", "inputmode", "minlength", "maxlength"]);
     control = `<input type="${c.tipo}" ${base} ${extra} value="${esc(valor)}">`;
@@ -963,7 +972,7 @@ function pedirEliminar(registro) {
   }
   porEliminar = { recurso: vistaActual, id: registro.id };
   document.getElementById("eliminarTitulo").textContent = `Eliminar ${cfg.singular}`;
-  document.getElementById("textoEliminar").textContent = `Se eliminará ${cfg.etiqueta(registro)}. Esta acción no se puede deshacer.`;
+  document.getElementById("textoEliminar").textContent = `Borrado suave: se ocultará ${cfg.etiqueta(registro)} de las listas activas, conservando su registro marcado como eliminado en la base de datos.`;
   dialogoEliminar.returnValue = "";
   dialogoEliminar.showModal();
 }
@@ -980,7 +989,7 @@ dialogoEliminar.addEventListener("close", async () => {
       throw new Error(errBody.error || `HTTP ${r.status}`);
     }
     await recargar();
-    aviso("Eliminado.");
+    aviso("Registro eliminado (borrado suave).");
   } catch (err) {
     aviso(err?.message && !err.message.startsWith("HTTP ") ? err.message : "No se pudo eliminar. Verifica que el servidor esté corriendo e inténtalo de nuevo.", true);
   }
