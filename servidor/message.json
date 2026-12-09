@@ -15,14 +15,6 @@
       "nivel": "Técnico",
       "duracion": 15,
       "estado": true
-    },
-    {
-      "nombre": "COSINA",
-      "codigo": "CO34",
-      "nivel": "Técnico",
-      "duracion": 13,
-      "estado": true,
-      "id": "BUMGrK1AB5c"
     }
   ],
   "aprendices": [
@@ -58,6 +50,17 @@
       "fechaNacimiento": "2004-01-10",
       "ciudad": "Neiva",
       "estado": "Inactivo"
+    },
+    {
+      "documento": "02883799",
+      "nombres": "karoll nikol",
+      "apellidos": "Coronado Bermeo",
+      "correo": "karollcoronado91@gmail.com",
+      "telefono": "3172456971",
+      "fechaNacimiento": "2009-04-08",
+      "ciudad": "Huila",
+      "estado": "Activo",
+      "id": "SkfSic5C-Tw"
     }
   ],
   "instructores": [

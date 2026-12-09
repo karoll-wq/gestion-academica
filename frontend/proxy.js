@@ -56,7 +56,7 @@ http
     }
     if (ruta.endsWith("/")) ruta += "index.html";
     const archivo = path.join(CARPETA, ruta);
-    if (!archivo.startsWith(CARPETA)) return texto(res, 403, "Acceso denegado");
+    if (archivo !== CARPETA && !archivo.startsWith(CARPETA + path.sep)) return texto(res, 403, "Acceso denegado");
 
     fs.readFile(archivo, (err, datos) => {
       if (err) return texto(res, 404, "No encontrado");
