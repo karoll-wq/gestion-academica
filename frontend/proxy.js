@@ -243,7 +243,12 @@ async function manejarApi(req, res, urlObj) {
   }
   const metodo = req.method.toUpperCase();
 
-  const permitidos = id ? ["GET", "PUT", "PATCH", "DELETE"] : ["GET", "POST"];
+  // Las calificaciones no admiten DELETE para proteger la integridad del historial académico oficial.
+  const permitidos = id
+    ? recurso === "calificaciones"
+      ? ["GET", "PUT", "PATCH"]
+      : ["GET", "PUT", "PATCH", "DELETE"]
+    : ["GET", "POST"];
   if (!permitidos.includes(metodo)) {
     return jsonRespuesta(
       res,

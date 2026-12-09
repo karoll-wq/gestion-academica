@@ -15,6 +15,30 @@
       "nivel": "Técnico",
       "duracion": 15,
       "estado": true
+    },
+    {
+      "id": "3",
+      "nombre": "Gestión de Redes de Datos",
+      "codigo": "GRD",
+      "nivel": "Tecnólogo",
+      "duracion": 24,
+      "estado": true
+    },
+    {
+      "id": "4",
+      "nombre": "Programación de Software",
+      "codigo": "PDS",
+      "nivel": "Técnico",
+      "duracion": 12,
+      "estado": true
+    },
+    {
+      "nombre": "Prueba Tlg OK",
+      "codigo": "PT30",
+      "nivel": "Tecnólogo",
+      "duracion": 30,
+      "estado": true,
+      "id": "WiycSpuFHUU"
     }
   ],
   "aprendices": [
@@ -27,6 +51,7 @@
       "telefono": "3001234567",
       "fechaNacimiento": "2003-05-15",
       "ciudad": "Neiva",
+      "programaId": 1,
       "estado": "Activo"
     },
     {
@@ -38,6 +63,7 @@
       "telefono": "3109876543",
       "fechaNacimiento": "2002-08-20",
       "ciudad": "Pitalito",
+      "programaId": 2,
       "estado": "Activo"
     },
     {
@@ -49,6 +75,7 @@
       "telefono": "3204567890",
       "fechaNacimiento": "2004-01-10",
       "ciudad": "Neiva",
+      "programaId": 1,
       "estado": "Inactivo"
     },
     {
@@ -59,6 +86,7 @@
       "telefono": "3172456971",
       "fechaNacimiento": "2009-04-08",
       "ciudad": "Huila",
+      "programaId": 4,
       "estado": "Activo",
       "id": "SkfSic5C-Tw"
     }
@@ -89,6 +117,7 @@
       "nombre": "Fundamentos de Java",
       "descripcion": "Introducción a la programación orientada a objetos",
       "horas": 60,
+      "programaId": 1,
       "instructorId": 1,
       "estado": "Disponible"
     },
@@ -97,6 +126,7 @@
       "nombre": "Bases de Datos SQL",
       "descripcion": "Diseño y consultas de bases de datos relacionales",
       "horas": 48,
+      "programaId": 2,
       "instructorId": 2,
       "estado": "Disponible"
     },
@@ -105,6 +135,25 @@
       "nombre": "Desarrollo Web con React",
       "descripcion": "Desarrollo de interfaces web modernas",
       "horas": 60,
+      "programaId": 1,
+      "instructorId": 1,
+      "estado": "Disponible"
+    },
+    {
+      "id": "4",
+      "nombre": "Arquitectura de Redes IP",
+      "descripcion": "Configuración, direccionamiento y seguridad de redes",
+      "horas": 54,
+      "programaId": 3,
+      "instructorId": 2,
+      "estado": "Disponible"
+    },
+    {
+      "id": "5",
+      "nombre": "Lógica y Algoritmos",
+      "descripcion": "Estructuras de control y resolución de problemas",
+      "horas": 40,
+      "programaId": 4,
       "instructorId": 1,
       "estado": "Disponible"
     }
