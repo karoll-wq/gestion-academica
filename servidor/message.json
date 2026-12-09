@@ -31,14 +31,6 @@
       "nivel": "Técnico",
       "duracion": 12,
       "estado": true
-    },
-    {
-      "nombre": "Prueba Tlg OK",
-      "codigo": "PT30",
-      "nivel": "Tecnólogo",
-      "duracion": 30,
-      "estado": true,
-      "id": "WiycSpuFHUU"
     }
   ],
   "aprendices": [
