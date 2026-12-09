@@ -12,14 +12,27 @@
 <body>
   <a class="skip" href="#contenido">Ir al contenido</a>
 
+  <header class="topbar-movil">
+    <button type="button" class="btn-menu" id="btnMenu" aria-label="Abrir menú lateral" aria-expanded="false" aria-controls="sidebar">
+      <span aria-hidden="true">☰</span> Menú
+    </button>
+    <div class="topbar-marca">
+      <span class="marca-icono" aria-hidden="true">GA</span>
+      <strong>Gestión académica</strong>
+    </div>
+  </header>
+
+  <div class="sidebar-fondo" id="sidebarFondo" hidden></div>
+
   <div class="layout">
-    <aside class="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="Menú principal">
       <div class="marca">
         <span class="marca-icono" aria-hidden="true">GA</span>
         <div>
           <strong>Gestión académica</strong>
           <small>API json-server</small>
         </div>
+        <button type="button" class="btn-cerrar-menu" id="btnCerrarMenu" aria-label="Cerrar menú lateral">✕</button>
       </div>
 
       <nav aria-label="Secciones">
