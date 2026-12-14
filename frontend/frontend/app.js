@@ -46,6 +46,40 @@ let datos = {};
 let vistaActual = "resumen";
 let editandoId = null; // null = se está creando
 let porEliminar = null;
+let sesion = { token: null, usuario: null, permisos: {} };
+
+const STORAGE_TOKEN = "ga_token";
+
+function guardarToken(token) {
+  sesion.token = token || null;
+  try {
+    if (token) sessionStorage.setItem(STORAGE_TOKEN, token);
+    else sessionStorage.removeItem(STORAGE_TOKEN);
+  } catch {}
+}
+
+function leerTokenGuardado() {
+  try {
+    return sessionStorage.getItem(STORAGE_TOKEN);
+  } catch {
+    return null;
+  }
+}
+
+function puede(recurso, metodo) {
+  const metodos = sesion.permisos?.[recurso];
+  return Array.isArray(metodos) && metodos.includes(metodo);
+}
+
+async function apiFetch(ruta, opciones = {}) {
+  const headers = new Headers(opciones.headers || {});
+  if (sesion.token) headers.set("Authorization", `Bearer ${sesion.token}`);
+  const r = await fetch(`${API}${ruta}`, { ...opciones, headers });
+  if (r.status === 401 && !ruta.startsWith("/auth/login") && !ruta.startsWith("/auth/register")) {
+    limpiarSesion("Tu sesión expiró o no es válida. Inicia sesión nuevamente.");
+  }
+  return r;
+}
 
 function buscar(recurso, id) {
   return (datos[recurso] || []).find((x) => String(x.id) === String(id));
@@ -299,8 +333,12 @@ async function cargarDatos() {
   const nombres = Object.keys(RECURSOS);
   const respuestas = await Promise.all(
     nombres.map(async (n) => {
-      const r = await fetch(`${API}/${n}`);
-      if (!r.ok) throw new Error(n);
+      const r = await apiFetch(`/${n}`);
+      if (!r.ok) {
+        const err = new Error(n);
+        err.status = r.status;
+        throw err;
+      }
       return r.json();
     })
   );
@@ -318,6 +356,7 @@ async function cargar() {
     api.className = "estado-api ok";
     return true;
   } catch (e) {
+    if (e?.status === 401) return false;
     api.textContent = "Sin conexión con el servidor";
     api.className = "estado-api error";
     document.getElementById("vista").innerHTML =
@@ -523,11 +562,16 @@ function pintarResumen() {
 
 function pintarTabla(filtro = "") {
   const cfg = RECURSOS[vistaActual];
+  const puedeCrear = puede(vistaActual, "POST");
+  const puedeEditar = puede(vistaActual, "PUT");
+  const puedeEliminar = !cfg.noEliminable && puede(vistaActual, "DELETE");
+  const tieneAcciones = puedeEditar || puedeEliminar;
+
   document.getElementById("titulo").textContent = cfg.titulo;
   document.getElementById("subtitulo").textContent = cfg.subtitulo;
   document.getElementById("buscador").hidden = false;
   const nuevo = document.getElementById("btnNuevo");
-  nuevo.hidden = false;
+  nuevo.hidden = !puedeCrear;
   nuevo.textContent = `Agregar ${cfg.singular}`;
 
   const q = filtro.trim().toLowerCase();
@@ -539,20 +583,20 @@ function pintarTabla(filtro = "") {
 
   const cuerpo = filas.length
     ? filas.map((r) => `<tr>${cfg.columnas.map(([t, f]) => `<td data-label="${esc(t)}"><div class="celda">${f(r)}</div></td>`).join("")}
-        <td class="acciones" data-label="Acciones">
+        ${tieneAcciones ? `<td class="acciones" data-label="Acciones">
           <div class="acciones-grupo">
-            <button class="btn-fila" data-accion="editar" data-id="${esc(r.id)}" aria-label="Editar ${esc(cfg.singular)}">Editar</button>
-            ${cfg.noEliminable ? "" : `<button class="btn-fila peligro-texto" data-accion="eliminar" data-id="${esc(r.id)}" aria-label="Eliminar ${esc(cfg.singular)}">Eliminar</button>`}
+            ${puedeEditar ? `<button class="btn-fila" data-accion="editar" data-id="${esc(r.id)}" aria-label="Editar ${esc(cfg.singular)}">Editar</button>` : ""}
+            ${puedeEliminar ? `<button class="btn-fila peligro-texto" data-accion="eliminar" data-id="${esc(r.id)}" aria-label="Eliminar ${esc(cfg.singular)}">Eliminar</button>` : ""}
           </div>
-        </td></tr>`).join("")
-    : `<tr><td colspan="${cfg.columnas.length + 1}" class="vacio">${
+        </td>` : ""}</tr>`).join("")
+    : `<tr><td colspan="${cfg.columnas.length + (tieneAcciones ? 1 : 0)}" class="vacio">${
         q ? `No hay resultados para “${esc(filtro)}”. Prueba con otra palabra.`
-          : `Todavía no hay ${cfg.titulo.toLowerCase()}. Usa “Agregar ${cfg.singular}” para crear el primero.`}</td></tr>`;
+          : `Todavía no hay ${cfg.titulo.toLowerCase()}.${puedeCrear ? ` Usa “Agregar ${cfg.singular}” para crear el primero.` : ""}`}</td></tr>`;
 
   document.getElementById("vista").innerHTML = `
     <div class="tabla-caja"><table>
-      <caption>${filas.length} de ${datos[vistaActual].length} registros</caption>
-      <thead><tr>${cfg.columnas.map(([t]) => `<th scope="col">${t}</th>`).join("")}<th scope="col">Acciones</th></tr></thead>
+      <caption>${filas.length} de ${datos[vistaActual].length} registros${tieneAcciones ? "" : " · Modo solo lectura"}</caption>
+      <thead><tr>${cfg.columnas.map(([t]) => `<th scope="col">${t}</th>`).join("")}${tieneAcciones ? '<th scope="col">Acciones</th>' : ""}</tr></thead>
       <tbody>${cuerpo}</tbody></table></div>`;
 }
 
@@ -929,8 +973,8 @@ formulario.addEventListener("submit", async (e) => {
       errorForm.hidden = false;
       return;
     }
-    const url = `${API}/${recurso}${editando ? `/${encodeURIComponent(editandoId)}` : ""}`;
-    const r = await fetch(url, {
+    const ruta = `/${recurso}${editando ? `/${encodeURIComponent(editandoId)}` : ""}`;
+    const r = await apiFetch(ruta, {
       method: editando ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(editando ? { ...cuerpo, id: editandoId } : cuerpo),
@@ -983,7 +1027,7 @@ dialogoEliminar.addEventListener("close", async () => {
   if (dialogoEliminar.returnValue !== "ok" || !pendiente) return;
   if (RECURSOS[pendiente.recurso]?.noEliminable) return;
   try {
-    const r = await fetch(`${API}/${pendiente.recurso}/${encodeURIComponent(pendiente.id)}`, { method: "DELETE" });
+    const r = await apiFetch(`/${pendiente.recurso}/${encodeURIComponent(pendiente.id)}`, { method: "DELETE" });
     if (!r.ok) {
       const errBody = await r.json().catch(() => ({}));
       throw new Error(errBody.error || `HTTP ${r.status}`);
@@ -995,7 +1039,124 @@ dialogoEliminar.addEventListener("close", async () => {
   }
 });
 
+/* ---------- Autenticación (Login / Registro / Logout) ---------- */
+const pantallaAuth = document.getElementById("pantallaAuth");
+const formAuth = document.getElementById("formAuth");
+const errorAuth = document.getElementById("errorAuth");
+const tabLogin = document.getElementById("tabLogin");
+const tabRegistro = document.getElementById("tabRegistro");
+const grupoAuthNombre = document.getElementById("grupoAuthNombre");
+const authNombre = document.getElementById("authNombre");
+const authTitulo = document.getElementById("authTitulo");
+const btnAuthEnviar = document.getElementById("btnAuthEnviar");
+const sesionBox = document.getElementById("sesionBox");
+const sesionNombre = document.getElementById("sesionNombre");
+const sesionRol = document.getElementById("sesionRol");
+const btnSalir = document.getElementById("btnSalir");
+
+let modoAuth = "login";
+
+function cambiarModoAuth(modo) {
+  modoAuth = modo;
+  const esReg = modo === "register";
+  tabLogin.setAttribute("aria-pressed", String(!esReg));
+  tabRegistro.setAttribute("aria-pressed", String(esReg));
+  grupoAuthNombre.hidden = !esReg;
+  authNombre.required = esReg;
+  authTitulo.textContent = esReg ? "Crear cuenta (Aprendiz)" : "Iniciar sesión";
+  btnAuthEnviar.textContent = esReg ? "Registrarse" : "Entrar";
+  errorAuth.hidden = true;
+}
+
+tabLogin?.addEventListener("click", () => cambiarModoAuth("login"));
+tabRegistro?.addEventListener("click", () => cambiarModoAuth("register"));
+
+function actualizarPanelSesion() {
+  if (sesion.usuario) {
+    sesionNombre.textContent = sesion.usuario.nombre;
+    sesionRol.textContent = `Rol: ${sesion.usuario.rol}`;
+    sesionBox.hidden = false;
+    pantallaAuth.hidden = true;
+  } else {
+    sesionBox.hidden = true;
+    pantallaAuth.hidden = false;
+  }
+}
+
+function limpiarSesion(mensaje = "") {
+  guardarToken(null);
+  sesion.usuario = null;
+  sesion.permisos = {};
+  datos = {};
+  actualizarPanelSesion();
+  if (mensaje) {
+    errorAuth.textContent = mensaje;
+    errorAuth.hidden = false;
+  }
+}
+
+formAuth?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  errorAuth.hidden = true;
+  btnAuthEnviar.disabled = true;
+  btnAuthEnviar.textContent = modoAuth === "register" ? "Creando cuenta…" : "Verificando…";
+  try {
+    const payload = {
+      correo: document.getElementById("authCorreo").value.trim().toLowerCase(),
+      password: document.getElementById("authPassword").value,
+    };
+    if (modoAuth === "register") payload.nombre = authNombre.value.trim();
+
+    const r = await fetch(`${API}/auth/${modoAuth}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
+
+    guardarToken(body.token);
+    sesion.usuario = body.usuario;
+    sesion.permisos = body.permisos || {};
+    formAuth.reset();
+    actualizarPanelSesion();
+    if (await cargar()) ir(location.hash.slice(1) || "resumen");
+    aviso(`Bienvenido, ${sesion.usuario.nombre} (${sesion.usuario.rol}).`);
+  } catch (err) {
+    errorAuth.textContent = err?.message || "No se pudo iniciar sesión.";
+    errorAuth.hidden = false;
+  } finally {
+    btnAuthEnviar.disabled = false;
+    btnAuthEnviar.textContent = modoAuth === "register" ? "Registrarse" : "Entrar";
+  }
+});
+
+btnSalir?.addEventListener("click", async () => {
+  try {
+    if (sesion.token) await apiFetch("/auth/logout", { method: "POST" });
+  } catch {}
+  limpiarSesion();
+  aviso("Sesión cerrada.");
+});
+
 /* ---------- Inicio ---------- */
 (async () => {
-  if (await cargar()) ir(location.hash.slice(1) || "resumen");
+  const tokenGuardado = leerTokenGuardado();
+  if (tokenGuardado) {
+    sesion.token = tokenGuardado;
+    try {
+      const r = await fetch(`${API}/auth/me`, {
+        headers: { Authorization: `Bearer ${tokenGuardado}` },
+      });
+      if (r.ok) {
+        const body = await r.json();
+        sesion.usuario = body.usuario;
+        sesion.permisos = body.permisos || {};
+        actualizarPanelSesion();
+        if (await cargar()) ir(location.hash.slice(1) || "resumen");
+        return;
+      }
+    } catch {}
+  }
+  limpiarSesion();
 })();
