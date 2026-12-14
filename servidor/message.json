@@ -203,5 +203,34 @@
       "fecha": "2026-11-17"
     }
   ],
+  "usuarios": [
+    {
+      "id": "1",
+      "nombre": "Administrador General",
+      "correo": "admin@sena.edu.co",
+      "passwordHash": "scrypt$c5f01da9cf428a2002580fe5a98b5e1d$a522d1247e1d1b729052bfe5d00a2fb239b78bd3bcb50a17c29fdc05a30e1eb714c12e02d2c06a956e934476cfcc6112e425028014bf885d85111a3e7189c6c5",
+      "rol": "admin",
+      "estado": true,
+      "creadoEn": "2026-12-14T00:00:00.000Z"
+    },
+    {
+      "id": "2",
+      "nombre": "Carlos Ramírez",
+      "correo": "carlos.ramirez@example.com",
+      "passwordHash": "scrypt$205c1a3791976da419bcae3127233e88$7aa2073e97f16c9857a5ad7876a9770707dd1829304ff465f9efe37f60137c26820300cd3bb1d6522db764aa88a7d71d0f738b011e4bb62dd811efee95342fee",
+      "rol": "instructor",
+      "estado": true,
+      "creadoEn": "2026-12-14T00:00:00.000Z"
+    },
+    {
+      "id": "3",
+      "nombre": "Juan David Pérez López",
+      "correo": "juan.perez@example.com",
+      "passwordHash": "scrypt$2c657b3733979457206b93b1c2e0067b$5c48c8a646677b9f4103f422f1b73babf778d56ce12c239dca84f6ec00c5595bb8eff27f064b14a4708fa7c4a0d21483a18619534359b5fc90119f1b2096aba3",
+      "rol": "aprendiz",
+      "estado": true,
+      "creadoEn": "2026-12-14T00:00:00.000Z"
+    }
+  ],
   "$schema": "./node_modules/json-server/schema.json"
 }
