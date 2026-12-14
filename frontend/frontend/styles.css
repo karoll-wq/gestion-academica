@@ -530,3 +530,113 @@ dialog p { margin: 0; color: var(--texto-suave); }
 .vista-previa-acciones .btn {
   flex: 1 1 auto;
 }
+
+/* ---------- Autenticación y sesión ---------- */
+.sesion-box {
+  margin-top: auto;
+  padding: .85rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--borde);
+  background: var(--fondo);
+  display: grid;
+  gap: .6rem;
+}
+.sesion-info {
+  display: grid;
+  gap: .15rem;
+  min-width: 0;
+}
+.sesion-info strong {
+  font-size: .92rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sesion-info small {
+  color: var(--texto-suave);
+  font-size: .8rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  font-weight: 600;
+}
+.btn-salir {
+  width: 100%;
+  min-height: 2.3rem;
+  font-size: .88rem;
+}
+
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: rgba(15, 23, 20, .68);
+  backdrop-filter: blur(4px);
+}
+.auth-overlay[hidden] {
+  display: none;
+}
+.auth-card {
+  width: min(440px, 100%);
+  background: var(--superficie);
+  color: var(--texto);
+  border: 1.5px solid var(--borde);
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .28);
+  display: grid;
+  gap: 1.1rem;
+}
+.auth-marca {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+}
+.auth-marca h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+.auth-marca p {
+  margin: .15rem 0 0;
+  font-size: .88rem;
+  color: var(--texto-suave);
+}
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .5rem;
+}
+.auth-form {
+  display: grid;
+  gap: .85rem;
+}
+.auth-submit {
+  width: 100%;
+  margin-top: .25rem;
+}
+.auth-ayuda {
+  border-top: 1px solid var(--borde);
+  padding-top: .75rem;
+  font-size: .84rem;
+  color: var(--texto-suave);
+}
+.auth-ayuda summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--texto);
+}
+.auth-ayuda ul {
+  margin: .55rem 0 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: .3rem;
+}
+.auth-ayuda code {
+  font-size: .82rem;
+  background: var(--fondo);
+  padding: .1rem .35rem;
+  border-radius: 4px;
+  border: 1px solid var(--borde);
+}

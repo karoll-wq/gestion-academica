@@ -1,24 +1,27 @@
 # Sistema de Gestión Académica
 
-Aplicación web cliente-servidor desarrollada con **HTML5, CSS3 y JavaScript** en la capa cliente y un proxy HTTP en **Node.js** conectado a **json-server** sobre `servidor/message.json`, manteniendo separación de capas (vista, estilos, lógica de interfaz y seguridad/persistencia) sin sistema de login.
+Aplicación web cliente-servidor desarrollada con **HTML5, CSS3 y JavaScript** en la capa cliente y una API REST / proxy HTTP en **Node.js** conectado a **json-server** sobre `servidor/message.json`, manteniendo separación de capas (vista, estilos, lógica de interfaz, autenticación JWT/RBAC y validación/persistencia).
 
 ---
 
 ## Características Principales
 
-- **Gestión de 6 colecciones académicas:** Programas, Aprendices, Instructores, Cursos, Matrículas y Calificaciones con integridad referencial entre entidades.
+- **Gestión de 7 colecciones:** Programas, Aprendices, Instructores, Cursos, Matrículas, Calificaciones y Usuarios con integridad referencial entre entidades.
+- **Autenticación JWT (HS256) y Autorización por Roles (RBAC):** Contraseñas cifradas con `scrypt` (sal aleatoria por usuario), revocación de tokens al cerrar sesión (`/api/auth/logout`) y control de acceso diferenciado para `admin`, `instructor` y `aprendiz` en `frontend/auth-api.js`.
+- **Reportes académicos en backend:** Endpoint `GET /api/reportes/academico` con promedio general, tasa de aprobación, resumen por curso y detección de aprendices en riesgo (`nota < 3.0`).
 - **Validación en doble capa (cliente y servidor):** Bloqueo de caracteres no numéricos en tiempo real, verificación de formatos, rangos, unicidad y reglas de negocio tanto en el navegador como en `seguridad-api.js`.
-- **Eliminado suave (Soft Delete):** Al eliminar en `programas`, `aprendices`, `instructores`, `cursos` o `matriculas`, el registro no se destruye de `message.json`; se marca con `"eliminado": true` y `"eliminadoEn"` mediante `PATCH` interno, ocultándose de las vistas activas (salvo consulta explícita con `?incluirEliminados=1`) y bloqueando el borrado si tiene dependencias activas (`409 Conflict`).
-- **Historial académico protegido:** Las **calificaciones** no se pueden eliminar (`405`/`403`) para conservar la trazabilidad oficial; las correcciones se realizan mediante **Editar**, resaltando visualmente notas `< 3.0`.
-- **Interfaz responsiva y accesible:** Sidebar deslizable en móviles pequeños, diseño sin desbordamientos y apartado **Ajustes visuales** (tema Claro/Oscuro/Automático, tamaño de botones, claridad de texto y escala tipográfica global).
+- **Eliminado suave (Soft Delete):** Al eliminar en `programas`, `aprendices`, `instructores`, `cursos`, `matriculas` o `usuarios`, el registro no se destruye de `message.json`; se marca con `"eliminado": true`, `"eliminadoEn"` y `"eliminadoPor"` mediante `PATCH` interno, ocultándose de las vistas activas (salvo consulta administrativa con `?incluirEliminados=1`) y bloqueando el borrado si tiene dependencias activas (`409 Conflict`).
+- **Historial académico protegido:** Las **calificaciones** no se pueden eliminar (`405`) para conservar la trazabilidad oficial; las correcciones se realizan mediante **Editar**, resaltando visualmente notas `< 3.0`.
+- **Interfaz responsiva y accesible:** Pantalla de inicio de sesión y registro, sidebar deslizable en móviles pequeños, control visual acorde al rol y apartado **Ajustes visuales** (tema Claro/Oscuro/Automático, tamaño de botones, claridad de texto y escala tipográfica global).
 
 ---
 
 ## Tecnologías Utilizadas
 
 - **Frontend:** HTML5, CSS3 y JavaScript puro (`frontend/frontend/`)
-- **Proxy y Capa de Validación / Seguridad:** Node.js HTTP nativo (`frontend/proxy.js` y `frontend/seguridad-api.js`)
-- **Persistencia / API REST simulada:** `json-server` (`^1.0.0-beta.15`) sobre `servidor/message.json`
+- **Backend / API REST, Autenticación y Seguridad:** Node.js HTTP & Crypto nativo (`frontend/proxy.js`, `frontend/auth-api.js`, `frontend/seguridad-api.js`)
+- **Persistencia:** `json-server` (`^1.0.0-beta.15`) sobre `servidor/message.json`
+- **Pruebas automatizadas:** Suite de integración HTTP en `frontend/pruebas-backend.js` (`cd servidor && npm test`)
 - **Control de Versiones:** Git & GitHub (`develop` → `QA` → `main`)
 
 ---
@@ -29,15 +32,18 @@ Aplicación web cliente-servidor desarrollada con **HTML5, CSS3 y JavaScript** e
 proyecto/
 ├── frontend/
 │   ├── frontend/
-│   │   ├── index.html        # Estructura semántica y modales
-│   │   ├── styles.css        # Estilos responsivos, temas y accesibilidad
-│   │   └── app.js            # Consumo de API, filtros en tiempo real y validaciones
-│   ├── proxy.js              # Servidor estático y proxy /api/* hacia json-server
-│   └── seguridad-api.js      # Esquemas, reglas cruzadas, integridad referencial y rate limiter
+│   │   ├── index.html        # Estructura semántica, modales y login/registro
+│   │   ├── styles.css        # Estilos responsivos, temas, auth y accesibilidad
+│   │   └── app.js            # Consumo de API con Bearer JWT, RBAC y validaciones
+│   ├── proxy.js              # Servidor estático y API REST /api/* con Auth + RBAC
+│   ├── auth-api.js           # Hashing scrypt, JWT HS256, revocación y matriz RBAC
+│   ├── seguridad-api.js      # Esquemas, reglas cruzadas, integridad referencial y rate limiter
+│   └── pruebas-backend.js    # Suite automatizada de 26 pruebas de integración (Sprint 2)
 ├── servidor/
-│   ├── message.json          # Base de datos JSON (6 colecciones)
-│   └── package.json          # Dependencia de json-server
+│   ├── message.json          # Base de datos JSON (7 colecciones)
+│   └── package.json          # Dependencia json-server y scripts start/test
 ├── capturas/                 # Evidencias de funcionamiento
+├── API_ENDPOINTS.md          # Documentación formal de endpoints REST y matriz RBAC
 ├── AUDITORIA_SEGURIDAD.md    # Documentación de pruebas de estrés y hardening
 └── README.md
 ```
@@ -82,6 +88,18 @@ proyecto/
    ```text
    http://127.0.0.1:8080
    ```
+
+6. **Cuentas de prueba iniciales (JWT / RBAC):**
+   - **Administrador:** `admin@sena.edu.co` / `Admin123!`
+   - **Instructor:** `carlos.ramirez@example.com` / `Instructor123!`
+   - **Aprendiz:** `juan.perez@example.com` / `Aprendiz123!`
+
+7. **Ejecuta la suite de pruebas automatizadas del backend (Sprint 2):**
+   ```bash
+   cd servidor
+   npm test
+   ```
+   Consulta el detalle completo de todos los endpoints REST y permisos RBAC en [API_ENDPOINTS.md](API_ENDPOINTS.md).
 
 ---
 

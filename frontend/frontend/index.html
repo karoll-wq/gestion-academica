@@ -39,6 +39,14 @@
         <ul id="menu" class="menu"></ul>
       </nav>
 
+      <div class="sesion-box" id="sesionBox" hidden>
+        <div class="sesion-info">
+          <strong id="sesionNombre"></strong>
+          <small id="sesionRol"></small>
+        </div>
+        <button type="button" class="btn btn-salir" id="btnSalir">Cerrar sesión</button>
+      </div>
+
       <p class="estado-api" id="estadoApi" role="status">Conectando con el servidor…</p>
     </aside>
 
@@ -87,6 +95,50 @@
   </dialog>
 
   <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+
+  <!-- Pantalla de autenticación (JWT / RBAC) -->
+  <div id="pantallaAuth" class="auth-overlay" hidden>
+    <div class="auth-card" role="dialog" aria-modal="true" aria-labelledby="authTitulo">
+      <div class="auth-marca">
+        <span class="marca-icono" aria-hidden="true">GA</span>
+        <div>
+          <h2 id="authTitulo">Iniciar sesión</h2>
+          <p id="authSubtitulo">Sistema de Gestión Académica · Acceso seguro con JWT</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="ajuste-btn" id="tabLogin" role="tab" aria-pressed="true">Ingresar</button>
+        <button type="button" class="ajuste-btn" id="tabRegistro" role="tab" aria-pressed="false">Registrarse</button>
+      </div>
+
+      <form id="formAuth" class="auth-form">
+        <div class="campo" id="grupoAuthNombre" hidden>
+          <label for="authNombre">Nombre completo</label>
+          <input type="text" id="authNombre" name="nombre" minlength="3" maxlength="80" autocomplete="name" placeholder="Ej. Laura Gómez">
+        </div>
+        <div class="campo">
+          <label for="authCorreo">Correo electrónico</label>
+          <input type="email" id="authCorreo" name="correo" required minlength="6" maxlength="100" autocomplete="username" placeholder="usuario@sena.edu.co">
+        </div>
+        <div class="campo">
+          <label for="authPassword">Contraseña</label>
+          <input type="password" id="authPassword" name="password" required minlength="8" maxlength="72" autocomplete="current-password" placeholder="Mín. 8 caracteres (letras y números)">
+        </div>
+        <p id="errorAuth" class="error-form" role="alert" hidden></p>
+        <button type="submit" class="btn primario auth-submit" id="btnAuthEnviar">Entrar</button>
+      </form>
+
+      <details class="auth-ayuda">
+        <summary>Cuentas de prueba por rol (Sprint 2)</summary>
+        <ul>
+          <li><strong>Admin:</strong> <code>admin@sena.edu.co</code> / <code>Admin123!</code></li>
+          <li><strong>Instructor:</strong> <code>carlos.ramirez@example.com</code> / <code>Instructor123!</code></li>
+          <li><strong>Aprendiz:</strong> <code>juan.perez@example.com</code> / <code>Aprendiz123!</code></li>
+        </ul>
+      </details>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>
